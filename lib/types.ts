@@ -1,7 +1,8 @@
 export type MoveKind = "buy" | "sell" | "add_liquidity" | "remove_liquidity" | "to_lightchain" | "to_ethereum" | "burn" | "transfer";
 export interface Move { chain: Chain; hash: string; ts: number; from: string; to: string; fromLabel: string | null; toLabel: string | null; lcai: number; kind: MoveKind }
+export interface CoinNote { symbol: string; did: "launched" | "bought" | "sold" }
 export interface WeekTotals { bought: number; sold: number; buys: number; sells: number; toLightchain: number; toEthereum: number; transfers: number }
-export interface WeekReport { at: number; min: number; totals: WeekTotals; moves: Move[]; recap: AiNote | null }
+export interface WeekReport { at: number; min: number; totals: WeekTotals; forge: { launched: number; graduated: number; volume: number } | null; moves: Move[]; recap: AiNote | null }
 export interface AiNote { text: string; proof: AiProof; stray?: string[] }
 export interface SupplyLine { address: string; name: string | null; eth: number; lcai: number }
 export interface SupplyReport {
@@ -37,6 +38,8 @@ export interface WalletEvent {
   toChain?: Chain;
   landedHash?: string;
   landedTs?: number;
+  /** Launchpad only: which coin, and what was done with it. */
+  coin?: CoinNote;
 }
 
 export interface Balances {

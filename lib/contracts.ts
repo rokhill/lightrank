@@ -13,6 +13,9 @@ export const LCAI_ZAP = a("0x91961D28700c6524C74C4C660A3EA236550d0b27");
 export const UNISWAP_POOL = a("0x0D047a370611437a1B8e6c2a95eA36f69fdDa3Be");
 export const JOB_REGISTRY = a("0xfB15F90298e4CcD7106E76fFB5e520315cC42B0b");
 
+/** The launchpad contracts, newest first. */
+export const FORGES = [a("0xB4Ba841e14943184840A939134ffc5c8Ab9403E1"), a("0x17b48A0070DC048E81f7104a1bA65F937BbD8D94")];
+
 type Role = "dex" | "liquidity" | "launchpad" | "bridge" | "ai" | "infra";
 interface Known { name: string; role: Role }
 

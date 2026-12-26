@@ -1,5 +1,6 @@
 /** A stand-in for both chains, both explorers, the price feed and the Lightchain API. Used by the demo and the tests. */
 import { createServer } from "node:http";
+import { encodeAbiParameters, encodeEventTopics, parseAbi } from "viem";
 import { BRIDGE_ETH, BRIDGE_LCAI, JOB_REGISTRY, LCAI_TOKEN, LCAI_ZAP, UNISWAP_POOL } from "../lib/contracts";
 
 const FILAMENT = "0x0fa126b579ea894bad98d89815b3494640d29ac6", FORGE = "0xb4ba841e14943184840a939134ffc5c8ab9403e1", UNI = "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45";
@@ -51,6 +52,25 @@ const holders = (c: "eth" | "lcai") => [
   ...(c === "eth" ? [{ a: BRIDGE_ETH, v: 1.2e9, k: true }, { a: "0x000000000000000000000000000000000000dead", v: 3.8e8, k: false }] : [{ a: "0x786ede8c42ca54e54c9dceca9b30052cf4743389", v: 8e8, k: true }, { a: "0xf73712d45137c2aefd063032b208198909a28c57", v: 2.4e8, k: true }]),
 ].filter((h) => h.v > 0).sort((x, y) => y.v - x.v);
 const lists = { eth: holders("eth"), lcai: holders("lcai") };
+/** A small made-up Forge: twelve coins, four of which graduate. */
+const forgeLogs = (() => {
+  const abi = parseAbi(["event TokenCreated(address indexed token, address indexed creator, string name, string symbol, string metadataURI, uint256 vLcai0, address feeWallet)", "event Trade(address indexed token, address indexed trader, bool isBuy, uint256 lcaiAmount, uint256 tokenAmount, uint256 vLcai, uint256 vTok, uint256 tokensSold)", "event Graduation(address indexed token, address indexed pair, uint256 lcaiToPool, uint256 tokensToPool, uint256 liquidityBurned)"]);
+  const r = rng(404), out: Tx[] = [], W = DEMO.map((d) => d.address), z = [0n, 0n, 0n, 0n] as const;
+  const add = (eventName: "TokenCreated" | "Trade" | "Graduation", args: Record<string, unknown>, block: number, hash: string, ts: number) => {
+    const ev = abi.find((x) => x.name === eventName)!, topics = encodeEventTopics({ abi: [ev], eventName, args } as never) as string[], rest = ev.inputs.filter((i) => !("indexed" in i && i.indexed));
+    out.push({ topics: [...topics, null] as never, data: encodeAbiParameters(rest as never, rest.map((i) => args[i.name!]) as never), blockNumber: hex(block), timeStamp: hex(ts), transactionHash: hash, logIndex: hex(out.length) });
+  };
+  for (let c = 0; c < 12; c++) {
+    const token = hx(r, 40), creator = W[c % 3], t0 = NOW - (40 - c * 3) * DAY, b0 = 1000 + c * 400;
+    const trade = (who: string, amt: number, k: number, hash = hx(r, 64), isBuy = true) => { add("Trade", { token, trader: who, isBuy, lcaiAmount: BigInt(wei(amt)), tokenAmount: 1n, vLcai: z[0], vTok: z[1], tokensSold: z[2] }, b0 + k, hash, t0 + k * 600); return hash; };
+    const born = wallets.get(creator)!.txs.lcai.filter((t) => t.to === FORGE)[c]?.hash ?? hx(r, 64);
+    add("TokenCreated", { token, creator, name: `Coin ${c}`, symbol: `COIN${c}`, metadataURI: "", vLcai0: 1n, feeWallet: creator }, b0, born, t0);
+    trade(creator, 500, 0, born);
+    for (let k = 1; k < 8; k++) trade(W[(c + k) % W.length], 4000 + k * 500, k);
+    if (c % 3 === 0) { const h = trade(W[(c / 3) % W.length], 30_000, 20); add("Graduation", { token, pair: hx(r, 40), lcaiToPool: 1n, tokensToPool: 1n, liquidityBurned: 1n }, b0 + 20, h, t0 + 12_000); }
+  }
+  return out;
+})();
 const LINES = ["It keeps climbing long after the crowd has turned back for the valley.", "Some wallets chase the light, but this one learned to carry its own.", "Patience did the heavy lifting here, and it barely broke a sweat.",
   "It crossed between worlds so often that both sides started saving it a seat.", "The market shouted, the wallet shrugged, and the lanterns stayed lit.", "Somewhere past midnight, it made another quiet promise to the chain."];
 let jobs = 48210;
@@ -80,11 +100,16 @@ export function startFakeChain(port: number, opts: { aiDelay?: number; failAi?: 
         // Some nodes also refuse big answers, so the app has to split the range.
         return logs.length > 1500 ? no("query returned too many results") : send({ jsonrpc: "2.0", id, result: logs });
       }
+      if (chain === "lcai" && method === "eth_call") return ok(hex(params[0].to === FORGE ? 12 : 0));
       if (method === "eth_call") return ok(hex(wei(known?.v ?? 0)));
       if (method === "eth_getBalance") return ok(hex(wei(chain === "eth" ? w?.eth ?? 0 : known?.v ?? 0)));
       if (method === "eth_getTransactionCount") return ok(hex(w ? w.txs[chain].filter((t) => t.from === w.address).length : 0));
       if (method === "eth_getCode") return ok(known?.k || [BRIDGE_LCAI, JOB_REGISTRY, "0x42545ed06681ef9406cd6946e2fd6b615505aef2", "0x786ede8c42ca54e54c9dceca9b30052cf4743389"].includes(String(params[0]).toLowerCase()) ? "0x6080" : "0x");
       return ok("0x58fbc2");
+    }
+    if (u.pathname === `/${chain}/api` && q.get("module") === "logs") {
+      const lo = Number(q.get("fromBlock")), hi = Number(q.get("toBlock")), rows = q.get("address") === FORGE ? forgeLogs.filter((l) => +l.blockNumber >= lo && +l.blockNumber <= hi) : [];
+      return send(rows.length ? { status: "1", message: "OK", result: rows.slice(0, 1000) } : { status: "0", message: "No logs found", result: [] });
     }
     if (u.pathname === `/${chain}/api`) {
       const w = wallets.get(q.get("address")!.toLowerCase()), a = q.get("action"), size = Number(q.get("offset")), p = Number(q.get("page"));

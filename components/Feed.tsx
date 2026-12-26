@@ -14,7 +14,7 @@ export function say(e: FeedItem): string {
     case "send": return `Sent ${coin || "a transfer"}`;
     case "receive": return `Received ${coin}`;
     case "liquidity": return "Changed a liquidity position";
-    case "launchpad": return coin ? `Used the launchpad with ${coin}` : "Used the launchpad";
+    case "launchpad": if (e.coin) return e.coin.did === "launched" ? `Launched $${e.coin.symbol}` : e.coin.did === "bought" ? `Bought $${e.coin.symbol} with ${coin}` : `Sold $${e.coin.symbol} for ${coin}`; return coin ? `Used the launchpad with ${coin}` : "Used the launchpad";
     case "ai_job": return "Ran an AI job";
     case "deploy": return "Deployed a contract";
     case "approve": return "Approved a token";

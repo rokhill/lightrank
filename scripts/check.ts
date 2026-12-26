@@ -46,6 +46,7 @@ await step("Wallet events", async () => {
   const ev = buildEvents(probe, { eth: { txs: a.rows, tokens: b.rows }, lcai: { txs: d.rows, internals: e.rows } });
   return `${a.rows.length} Ethereum, ${b.rows.length} LCAI token, ${d.rows.length} Lightchain, ${e.rows.length} internal rows became ${ev.length} events`;
 });
+await step("Launchpad", async () => { const { checkForge } = await import("../lib/forge"); const r = await checkForge(); return `${r.coins} coins, ${r.trades.toLocaleString("en-US")} trades and ${r.graduated} graduations. The coin count matches the contracts`; });
 console.log("...   Reading every LCAI transfer on Ethereum. It starts from saved balances if there are any, and picks up where it left off if stopped.");
 await step("Ethereum holders", async () => {
   const { value } = await holderPages("eth").next(); must(!!value?.length, "the list was empty");

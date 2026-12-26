@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEMO, fakeEnv, startFakeChain } from "../scripts/fake-chain";
 
-Object.assign(process.env, fakeEnv(3198), { DB_PATH: join(mkdtempSync(join(tmpdir(), "lr-")), "t.db"), AI_CARDS_PER_SYNC: "2" });
+Object.assign(process.env, fakeEnv(3198), { DB_PATH: join(mkdtempSync(join(tmpdir(), "lr-")), "t.db"), AI_CARDS_PER_SYNC: "2", BIG_MOVE_WALLETS: "8" });
 const server = await startFakeChain(3198, { aiDelay: 5 });
 after(() => server.close());
 
@@ -30,7 +30,7 @@ test("snapshot, combined ranks, cards and AI text, end to end", { timeout: 180_0
   const w = await getDetail(DEMO[0].address);
   const row = rankPage(1, 6000).rows.find((r) => r.address === DEMO[0].address)!;
   assert.equal(w.rank.rank, row.rank); assert.ok(row.eth > 0 && row.lcai > 0, "both chains count");
-  assert.ok(w.unlocked > 20 && w.unlocked < 60);
+  assert.ok(w.unlocked > 20 && w.unlocked < 85);
   await new Promise((r) => setTimeout(r, 1500));
   const again = await getDetail(DEMO[0].address), written = again.cards.filter((c) => c.flavor);
   assert.equal(written.length, 2); assert.match(written[0].proof!.jobId, /^demo-/);
@@ -43,6 +43,16 @@ test("snapshot, combined ranks, cards and AI text, end to end", { timeout: 180_0
   assert.equal(week.totals.buys, 24); assert.equal(week.totals.sells, 24);
   assert.equal(Math.round(week.totals.bought), Math.round(week.totals.sold)); assert.equal(Math.round(week.totals.toLightchain), Math.round(week.totals.toEthereum));
   assert.ok(week.moves.length > 0 && week.moves.every((m) => m.lcai >= week.min)); assert.match(week.recap!.proof.jobId, /^demo-/);
+
+  const { checkForge, forgeFacts, decodeForge } = await import("../lib/forge");
+  assert.deepEqual(await checkForge(), { coins: 12, trades: 100, graduated: 4 });
+  const f = forgeFacts(DEMO[0].address);
+  assert.equal(f.launched.length, 4); assert.equal(f.ownGraduated.length, 4); assert.ok(f.finalBuys.length >= 1); assert.ok(f.traderRank! >= 1 && f.traderRank! <= 6);
+  assert.equal(forgeFacts(DEMO[1].address).firstBuys.length, 2, "the creator's own buy is not first in line");
+  assert.equal(forgeFacts("0x" + "9".repeat(40)).launched.length, 0);
+  assert.equal(decodeForge({ topics: ["0x" + "1".repeat(64)], data: "0x", blockNumber: "0x1", timeStamp: "0x1", transactionHash: "0x1", logIndex: "0x0" }), null);
+  const have = new Set(w.cards.filter((c) => c.unlocked).map((c) => c.id));
+  assert.ok(have.has("launch-1") && have.has("gown-1") && have.has("push-1") && !have.has("launch-2"));
 
   const { explain, versus, getFeed } = await import("../lib/sync");
   const e = getFeed([DEMO[0].address], 1)[0];

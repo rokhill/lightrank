@@ -8,6 +8,7 @@ import { getPrice, readList, readLive, type Live } from "./chain";
 import { LCAI_TOKEN, PROJECT_WALLETS, labelFor } from "./contracts";
 import { db } from "./db";
 import { buildEvents, buildFacts, type Facts } from "./facts";
+import { NO_FORGE, forgeFacts, forgeReady, nameCoins, syncForge } from "./forge";
 import { latestSnapshot, rankOf, snapState } from "./rank";
 import type { AiNote, AiProof, AppStatus, Balances, CardStats, Chain, FeedItem, WalletCard, WalletDetail, WalletEvent, WalletSummary } from "./types";
 
@@ -22,7 +23,7 @@ interface CardRow {
   card: string; unlocked_at: number; seen_at: number; observed: number; evidence_chain: Chain | null; evidence_hash: string | null;
   rank: number | null; stats: string; status: string; status_at: number; flavor: string | null; proof: string | null;
 }
-type StoredFacts = PublicFacts & { stats: CardStats; lastTs: number | null; progress: Record<string, { have: number; need: number }> };
+type StoredFacts = PublicFacts & { stats: CardStats; lastTs: number | null; forge?: Record<string, number>; progress: Record<string, { have: number; need: number }> };
 
 export function parseAddress(s: string | null | undefined): string | null {
   const t = (s ?? "").trim();
@@ -68,6 +69,8 @@ async function doSync(address: string, row: Row | undefined) {
 }
 
 async function syncHistory(address: string, live: Live) {
+  // The Forge index is shared by every wallet. If it is slow or down, carry on with what is already stored.
+  const forge = Promise.race([syncForge(), new Promise((ok) => setTimeout(ok, 25_000))]).catch((e) => console.warn(`[forge] ${e instanceof Error ? e.message : e}`));
   const [et, ek, lt, li] = await Promise.all([
     readList("eth", "txlist", address),
     readList("eth", "tokentx", address, { contractaddress: LCAI_TOKEN }),
@@ -76,6 +79,9 @@ async function syncHistory(address: string, live: Live) {
   ]);
   const complete = et.full && ek.full && lt.full && li.full;
   const events = buildEvents(address, { eth: { txs: et.rows, tokens: ek.rows }, lcai: { txs: lt.rows, internals: li.rows } });
+  await forge;
+  nameCoins(address, events);
+  const forged = forgeReady() ? forgeFacts(address) : NO_FORGE;
   const balances = await toBalances(live);
   const rank = rankOf(address, balances.lcaiTotal, live.isContract);
   const now = Math.floor(Date.now() / 1000);
@@ -85,9 +91,10 @@ async function syncHistory(address: string, live: Live) {
     txns: facts.sentCount, streak: facts.streak, partial: !complete,
     volumeUsd: price ? facts.volumeLcai * price.lcai + facts.volumeEth * price.eth : null,
   };
-  const input: CardInput = { facts, balances, rank: rank.rank, now };
+  const input: CardInput = { facts, balances, rank: rank.rank, now, forge: forged };
   const stored: StoredFacts = {
     ...publicFacts(facts, rank.tier, now), stats, lastTs: facts.lastTs,
+    forge: { coins_launched: forged.launched.length, own_coins_graduated: forged.ownGraduated.length, coins_bought: forged.coinsBought.length, backed_coins_graduated: forged.backedGraduated.length, lcai_traded: Math.round(forged.volume) },
     progress: Object.fromEntries(CARDS.map((c) => [c.id, c.progress(input)]).filter(([, p]) => p)),
   };
 
@@ -189,9 +196,9 @@ async function dossier(address: string): Promise<string> {
     balances: { lcai_on_lightchain: r(w.balances.lcaiNative), lcai_on_ethereum: r(w.balances.lcaiOnEth), lcai_total: r(w.balances.lcaiTotal), eth: r(w.balances.ethNative), usd_value: w.balances.usd === null ? "unknown" : r(w.balances.usd) },
     rank_among_lcai_holders: w.rank.rank ?? "unranked", wallets_ranked: w.rank.of, tier: w.rank.tier ?? "none",
     transactions_sent: w.stats.txns, longest_daily_streak: w.stats.streak, history_is_complete: !w.stats.partial,
-    all_time_counts: f?.counts, first_active_days_ago: f?.ageDays, last_active_days_ago: f?.quietDays,
+    all_time_counts: f?.counts, launchpad: f?.forge, first_active_days_ago: f?.ageDays, last_active_days_ago: f?.quietDays,
     last_7_days: { events: week.length, sent: sum("send"), received: sum("receive"), swaps_buying_lcai: sum("swap", "in"), swaps_selling_lcai: sum("swap", "out"), bridged: sum("bridge"), ai_jobs: week.filter((e) => e.kind === "ai_job").length, launchpad_uses: week.filter((e) => e.kind === "launchpad").length },
-    recent_events: week.slice(0, 25).map((e) => ({ date: new Date(e.ts * 1000).toISOString().slice(0, 10), chain: e.chain === "eth" ? "Ethereum" : "Lightchain", did: e.kind, direction: e.dir, lcai: r(e.lcai), eth: r(e.eth), with: e.peerLabel ?? "unlabelled address" })),
+    recent_events: week.slice(0, 25).map((e) => ({ date: new Date(e.ts * 1000).toISOString().slice(0, 10), chain: e.chain === "eth" ? "Ethereum" : "Lightchain", did: e.kind, direction: e.dir, ...(e.coin ? { coin: `${e.coin.did} ${e.coin.symbol}` } : {}), lcai: r(e.lcai), eth: r(e.eth), with: e.peerLabel ?? "unlabelled address" })),
     cards_unlocked: w.unlocked, cards_total: w.totalCards, newest_cards: w.cards.filter((c) => c.unlocked).sort((a, b) => b.unlockedAt! - a.unlockedAt!).slice(0, 5).map((c) => c.title),
   });
 }
@@ -254,7 +261,7 @@ export async function explain(address: string, chain: Chain, hash: string): Prom
       launchpad: "used a token launchpad", ai_job: "paid for an AI job on Lightchain", deploy: "deployed a smart contract", approve: "gave a contract permission to spend a token, which moves nothing by itself", call: "used a smart contract the app does not recognise",
     };
     const data = JSON.stringify({
-      date_utc: new Date(e.ts * 1000).toISOString().slice(0, 16).replace("T", " "), chain: side(e.chain), what_happened: what[e.kind], result: e.failed ? "it failed, so nothing moved except the network fee" : "it went through",
+      date_utc: new Date(e.ts * 1000).toISOString().slice(0, 16).replace("T", " "), chain: side(e.chain), what_happened: e.coin ? `${e.coin.did} the coin ${e.coin.symbol} on the launchpad` : what[e.kind], result: e.failed ? "it failed, so nothing moved except the network fee" : "it went through",
       lcai_moved: n(e.lcai), eth_moved: n(e.eth), direction_for_this_wallet: e.dir, started_by_this_wallet: e.sent, other_side: e.peerLabel ?? "an address with no known name",
       ...(e.kind === "bridge" ? { bridge_to: side(e.toChain ?? "lcai"), arrived: e.landedHash ? "yes" : e.sent ? "not seen yet" : "yes", ...(e.landedTs && e.landedTs > e.ts ? { minutes_to_arrive: Math.max(1, Math.round((e.landedTs - e.ts) / 60)) } : {}) } : {}),
       times_this_wallet_did_this_before: c, wallet_holds_now_lcai: n(w.balances.lcaiTotal),

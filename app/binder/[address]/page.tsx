@@ -13,6 +13,7 @@ import { Rank, TierPill } from "@/components/rank";
 import type { FeedItem, Rarity, WalletDetail } from "@/lib/types";
 
 const RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
+const LOCAL = ["The Foundry", "Lightchain Markets"];
 const ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
 export default function BinderPage() {
@@ -21,13 +22,13 @@ export default function BinderPage() {
   const { data: w, error, reload } = useApi<WalletDetail>(`/api/wallet/${address}`, 60_000);
   const { data: feed } = useApi<{ events: FeedItem[] }>(w ? `/api/activity?addresses=${address}` : null);
   const { mine } = useApp();
-  const [rarity, setRarity] = useState<Rarity | "all">("all");
+  const [rarity, setRarity] = useState<Rarity | "all" | "local">("all");
   const [sort, setSort] = useState("new");
   const [open, setOpen] = useState<string | null>(null);
   const onChange = useCallback(() => { reload(); }, [reload]);
   const me = tracked.find((t) => t.address === address);
   const cards = useMemo(() => {
-    const list = (w?.cards ?? []).filter((c) => rarity === "all" || c.rarity === rarity);
+    const list = (w?.cards ?? []).filter((c) => rarity === "all" || (rarity === "local" ? LOCAL.includes(c.family) : c.rarity === rarity));
     const by = { new: (a: typeof list[0], b: typeof list[0]) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0) || ORDER[b.rarity] - ORDER[a.rarity] || b.no - a.no, rare: (a: typeof list[0], b: typeof list[0]) => ORDER[b.rarity] - ORDER[a.rarity] || a.no - b.no, no: (a: typeof list[0], b: typeof list[0]) => a.no - b.no }[sort]!;
     // Locked cards closest to done come first.
     const near = (c: typeof list[0]) => (c.progress ? c.progress.have / c.progress.need : 0);
@@ -57,9 +58,11 @@ export default function BinderPage() {
       <div className="chips">
         <button className={`chip all ${rarity === "all" ? "on" : ""}`} onClick={() => setRarity("all")}>All</button>
         {RARITIES.map((r) => { const l = w?.cards.filter((c) => c.rarity === r); return <button key={r} className={`chip r-${r} ${rarity === r ? "on" : ""}`} onClick={() => setRarity(r)}>{r}{l ? <small>{l.filter((c) => c.unlocked).length}/{l.length}</small> : null}</button>; })}
+        <button className={`chip r-local ${rarity === "local" ? "on" : ""}`} onClick={() => setRarity("local")}>Lightchain set{w ? <small>{w.cards.filter((c) => LOCAL.includes(c.family) && c.unlocked).length}/{w.cards.filter((c) => LOCAL.includes(c.family)).length}</small> : null}</button>
       </div>
       {w?.isContract ? <p className="empty box">This address is a contract. It is tracked, but contracts do not collect cards. <Link href="/">Back to wallets</Link></p>
         : <div className="grid">{w ? cards.map((c) => <TradingCard key={c.id} card={c} total={w.totalCards} isNew={c.id === newest} onOpen={() => setOpen(c.id)} />) : !error ? Array.from({ length: 12 }, (_, i) => <span key={i} className="tc sk" />) : null}</div>}
+      {w && !w.isContract ? <p className="nudge suggest">Got an idea for a card? <a className="textbtn" href="https://github.com/rokhill/lightrank/issues/new?template=card.yml" target="_blank" rel="noreferrer">Suggest one</a></p> : null}
       {shown && w ? <CardModal card={shown} total={w.totalCards} address={address} onClose={() => setOpen(null)} onChange={onChange} /> : null}
     </div>
   );

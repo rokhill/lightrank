@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardLine, clean, strayNumbers } from "../lib/ai";
 import { CARDS, type CardInput } from "../lib/cards";
+import { NO_FORGE } from "../lib/forge";
 import { BRIDGE_ETH, BRIDGE_LCAI, JOB_REGISTRY, LCAI_TOKEN, LCAI_ZAP } from "../lib/contracts";
 import { buildEvents, buildFacts, type RawHistory } from "../lib/facts";
 
@@ -12,7 +13,7 @@ const tx = (ts: number, to: string, value = 0, input = "0x", from = ME, hash = `
 const tok = (ts: number, from: string, to: string, v: number, hash = `0x${(++k).toString(16).padStart(64, "0")}`, contractAddress = LCAI_TOKEN) => ({ hash, timeStamp: String(ts), from, to, value: e18(v), contractAddress });
 const raw = (p: { et?: any[]; ek?: any[]; lt?: any[]; li?: any[] }): RawHistory => ({ eth: { txs: p.et ?? [], tokens: p.ek ?? [] }, lcai: { txs: p.lt ?? [], internals: p.li ?? [] } });
 const facts = (r: RawHistory, now: number, o: Partial<{ sentCount: number; holding: boolean; complete: boolean }> = {}) => { const ev = buildEvents(ME, r); return buildFacts(ev, { sentCount: ev.filter((e) => e.sent).length, holding: true, complete: true, now, ...o }); };
-const input = (f: ReturnType<typeof facts>, now: number, x: Partial<CardInput> = {}): CardInput => ({ facts: f, now, rank: null, balances: { ethNative: 0, lcaiOnEth: 0, lcaiNative: 0, lcaiTotal: 0, usd: 0 }, ...x });
+const input = (f: ReturnType<typeof facts>, now: number, x: Partial<CardInput> = {}): CardInput => ({ facts: f, now, rank: null, balances: { ethNative: 0, lcaiOnEth: 0, lcaiNative: 0, lcaiTotal: 0, usd: 0 }, forge: NO_FORGE, ...x });
 const got = (i: CardInput) => CARDS.filter((c) => c.test(i)).map((c) => c.id);
 
 test("a bridge trip to Lightchain is one event, and the LCAI is not counted as sold", () => {
@@ -71,8 +72,8 @@ test("rank and stack cards follow their thresholds", () => {
   assert.deepEqual(got(input(f, T0, { rank: 412, balances: b })).sort(), ["rank-1", "rank-2", "rank-3", "stack-1", "stack-2", "stack-3", "worlds-2"]);
 });
 test("an empty wallet earns nothing", () => assert.deepEqual(got(input(facts(raw({}), T0, { holding: false }), T0)), []));
-test("there are 60 cards with unique ids and titles", () => {
-  assert.equal(CARDS.length, 60); assert.equal(new Set(CARDS.map((c) => c.id)).size, 60); assert.equal(new Set(CARDS.map((c) => c.title)).size, 60);
+test("there are 85 cards with unique ids and titles", () => {
+  assert.equal(CARDS.length, 85); assert.equal(new Set(CARDS.map((c) => c.id)).size, 85); assert.equal(new Set(CARDS.map((c) => c.title)).size, 85);
 });
 test("card lines with figures or links are refused", () => {
   assert.equal(cardLine("<think>hmm 42</think>\"A quiet climber who never looks down.\""), "A quiet climber who never looks down.");
@@ -107,4 +108,17 @@ test("saved balances are written and loaded back exactly", async () => {
   loadSeed(file); loadSeed(file);
   assert.deepEqual(db().prepare("SELECT bal, amt FROM eth_token").all(), [{ bal: "1500000000000000001", amt: 1.5 }]);
   assert.deepEqual(db().prepare("SELECT v FROM kv WHERE k='eth_cursor'").get(), { v: "123" });
+});
+
+test("trading and pool cards add up LCAI on Lightchain only", () => {
+  const FIL = "0x0fA126B579eA894baD98D89815B3494640d29ac6", UNI = "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45";
+  const f = facts(raw({ et: [tx(T0 - 9, UNI, 5, "0x5ae401dc")], lt: [tx(T0, FIL, 6_000, "0x7ff36ab5"), tx(T0 + 1, FIL, 5_000, "0x7ff36ab5"), tx(T0 + 2, FIL, 120_000, "0xf305d719")] }), T0 + DAY);
+  const ids = got(input(f, T0 + DAY));
+  assert.equal(f.localSwaps.length, 2); assert.equal(f.localSwaps[1].total, 11_000);
+  assert.ok(ids.includes("wire-1") && ids.includes("flow-1") && !ids.includes("flow-2") && ids.includes("glow-1") && ids.includes("glow-2"));
+});
+
+test("launchpad events match the codes the live contract emits", async () => {
+  const { toEventSelector } = await import("viem"), { ABI } = await import("../lib/forge"), codes = ABI.map((e) => toEventSelector(e));
+  for (const seen of ["0xb9f4964df4e4fde345845d3598e846e4cf7f488517f3515a1bdd55652697c16b", "0x2c76e7a47fd53e2854856ac3f0a5f3ee40d15cfaa82266357ea9779c486ab9c3", "0x87ece6ae87f63ef38f596f64744e430b4ff9f0ef3c45a93b5e82ae668cbf2181"]) assert.ok(codes.includes(seen as `0x${string}`), seen);
 });

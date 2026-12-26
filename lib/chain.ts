@@ -58,7 +58,7 @@ export interface RawTx {
 
 /** Etherscan-style account lists, newest first. */
 export async function readList(
-  chain: Chain, action: "txlist" | "tokentx" | "txlistinternal", address: string, extra: Record<string, string> = {}, limit = config.historyLimit,
+  chain: Chain, action: "txlist" | "tokentx" | "txlistinternal", address: string, extra: Record<string, string> = {}, limit = config.historyLimit, low = false,
 ): Promise<{ rows: RawTx[]; full: boolean }> {
   const PAGE = 1000;
   const rows: RawTx[] = [];
@@ -67,7 +67,7 @@ export async function readList(
     if (chain === "eth" && config.ethExplorerKey) q.set("apikey", config.ethExplorerKey);
     let r!: { status: string; message: string; result: RawTx[] | string | null };
     for (let i = 0; i < 4; i++) {
-      r = await getJson(`${base(chain)}/api?${q}`, { timeout: 40_000 });
+      r = await getJson(`${base(chain)}/api?${q}`, { timeout: 40_000, low });
       // Etherscan-style APIs report "too fast" as a normal answer, not as a 429.
       if (typeof r.result !== "string" || !/rate limit/i.test(r.result)) break;
       await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));

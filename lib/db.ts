@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS moves (
   id TEXT PRIMARY KEY, chain TEXT, hash TEXT, ts INTEGER, sender TEXT, receiver TEXT, lcai REAL, kind TEXT
 );
 CREATE INDEX IF NOT EXISTS moves_ts ON moves(ts DESC);
+CREATE TABLE IF NOT EXISTS forge_events (
+  hash TEXT, idx INTEGER, forge TEXT, ts INTEGER, kind TEXT, token TEXT, wallet TEXT, buy INTEGER, lcai REAL, symbol TEXT, PRIMARY KEY (hash, idx)
+);
+CREATE INDEX IF NOT EXISTS forge_wallet ON forge_events(wallet, ts);
+CREATE INDEX IF NOT EXISTS forge_token ON forge_events(token, kind, ts);
 CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, at INTEGER, text TEXT NOT NULL, proof TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS ai_calls (

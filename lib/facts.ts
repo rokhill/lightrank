@@ -143,6 +143,9 @@ export interface Facts {
   holds: { days: number; from: Mark }[];
   fastestFlip: { seconds: number; mark: Mark } | null;
   moves: { lcai: number; mark: Mark }[];
+  /** Swaps, and LCAI put into pools, on any Lightchain exchange, each with the running LCAI total. */
+  localSwaps: { total: number; mark: Mark }[];
+  localPools: { total: number; mark: Mark }[];
 }
 
 const KINDS: Kind[] = ["send", "receive", "bridge", "swap", "liquidity", "launchpad", "ai_job", "deploy", "approve", "call"];
@@ -199,6 +202,7 @@ export function buildFacts(events: WalletEvent[], opts: { sentCount: number; hol
   }
   if (from && opts.holding) holds.push({ days: (opts.now - from.ts) / DAY, from });
 
+  const running = (list: WalletEvent[]) => { let total = 0; return list.map((e) => ({ total: (total += e.lcai), mark: mark(e) })); };
   return {
     complete: opts.complete,
     first: asc[0] ? mark(asc[0]) : null,
@@ -215,6 +219,8 @@ export function buildFacts(events: WalletEvent[], opts: { sentCount: number; hol
     holdFrom: opts.holding ? from : null,
     bestHoldDays: holds.reduce((m, h) => Math.max(m, h.days), 0), holds,
     fastestFlip: flip,
+    localSwaps: running(sent.filter((e) => e.chain === "lcai" && e.kind === "swap")),
+    localPools: running(sent.filter((e) => e.chain === "lcai" && e.kind === "liquidity" && e.dir === "out" && e.lcai > 0)),
     moves: asc.filter((e) => e.lcai >= 100_000 && e.kind !== "approve").map((e) => ({ lcai: e.lcai, mark: mark(e) })),
   };
 }

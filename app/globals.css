@@ -99,3 +99,5 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px}dt{color:var(--mute)
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 @media(max-width:760px){.side a[href="/jobs"]{display:none}.f-row{grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 14px}.f-side{grid-column:2;display:flex;justify-content:space-between;align-items:center}.recent summary small{display:block;margin:2px 0 0}.vsform{flex-direction:column;align-items:stretch;text-align:center}.vs-head,.vs-row{grid-template-columns:1fr 96px 1fr;padding:11px 8px}.vs-head{font-size:18px}.vs-row b{font-size:16px}.vs-row small{font-size:13px}.vs-cards{gap:14px}.vs-cards>div{grid-template-columns:1fr;max-width:170px;justify-self:center;width:100%}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles span{min-width:0;padding:12px 14px}.tiles b{font-size:19px}}
+.suggest{text-align:center;margin:30px 0 6px}
+.chip.r-local{--cc:#ff8a4c}

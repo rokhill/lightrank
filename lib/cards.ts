@@ -1,7 +1,8 @@
 import type { Facts, Mark } from "./facts";
+import type { ForgeFacts } from "./forge";
 import type { Balances, Kind, Rarity } from "./types";
 
-export interface CardInput { facts: Facts; balances: Balances; rank: number | null; now: number }
+export interface CardInput { facts: Facts; balances: Balances; rank: number | null; now: number; forge: ForgeFacts }
 /** `at: null` means the condition holds now but has no on-chain date, so the unlock is dated when we saw it. */
 export interface Hit { at: number | null; mark: Mark | null }
 
@@ -28,6 +29,8 @@ const count = (kind: Kind) => ({
   hit: (i: CardInput, need: number) => nth(i, i.facts.marks[kind], i.facts.counts[kind], need),
   have: (i: CardInput) => i.facts.counts[kind],
 });
+/** The launchpad index covers every launchpad trade ever made, so the Nth one is always the real Nth. */
+const forged = (pick: (f: ForgeFacts) => Mark[]) => ({ hit: (i: CardInput, need: number) => on(pick(i.forge)[need - 1]), have: (i: CardInput) => pick(i.forge).length });
 const now = (ok: boolean): Hit | null => (ok ? { at: null, mark: null } : null);
 
 /** Lightchain mainnet went live on 7 May 2026. */
@@ -98,6 +101,36 @@ const FAMILIES: Family[] = [
   { key: "pioneer", name: "Pioneers", scene: "shard", voice: "a historian writing about day one",
     hit: (i, x) => { const m = firstLcai(i); return i.facts.complete && m && m.ts < LAUNCH + x * DAY ? on(m) : null; },
     levels: [["Early Settler", "epic", 30, "Use Lightchain within 30 days of its launch"], ["Genesis Week", "legendary", 7, "Use Lightchain in its first week"]] },
+  // New families go at the end, so the numbers on cards people already hold never change.
+  { key: "launch", name: "The Foundry", scene: "ruins", voice: "a master smith naming a new blade", ...forged((f) => f.launched),
+    levels: [["Strike the Anvil", "rare", 1, "Launch a coin on Lightchain"], ["Serial Smith", "epic", 5, "Launch 5 coins on Lightchain"]] },
+  { key: "gown", name: "The Foundry", scene: "citadel", voice: "a proud parent at a graduation, holding back tears", ...forged((f) => f.ownGraduated),
+    levels: [["Cap and Gown", "legendary", 1, "Launch a coin that graduates to an exchange"], ["Dynasty", "legendary", 3, "Launch 3 coins that graduate"]] },
+  { key: "scout", name: "The Foundry", scene: "peaks", voice: "a talent scout who swears they knew all along", ...forged((f) => f.backedGraduated),
+    levels: [["Early Believer", "rare", 1, "Buy someone else's new coin that goes on to graduate"], ["Talent Scout", "epic", 5, "Buy 5 new coins that go on to graduate"], ["Kingmaker", "legendary", 10, "Buy 10 new coins that go on to graduate"]] },
+  { key: "push", name: "The Foundry", scene: "spire", voice: "a stadium announcer calling the winning goal", ...forged((f) => f.finalBuys),
+    levels: [["The Final Push", "epic", 1, "Make the buy that graduates a coin"]] },
+  { key: "curve", name: "The Foundry", scene: "ruins", voice: "a flea market regular who cannot walk past a stall", ...forged((f) => f.coinsBought),
+    levels: [["First Spark", "common", 1, "Buy a coin on the launchpad"], ["Full Rack", "rare", 10, "Buy 10 different launchpad coins"], ["The Whole Shop", "epic", 25, "Buy 25 different launchpad coins"]] },
+  { key: "opener", name: "The Foundry", scene: "grove", voice: "the first person on the dance floor", ...forged((f) => f.firstBuys),
+    levels: [["First in Line", "rare", 1, "Be the first to buy someone else's new coin"]] },
+  { key: "fuel", name: "The Foundry", scene: "ruins", voice: "a furnace operator shouting over the roar",
+    hit: (i, x) => on(i.forge.volumeMarks.find((v) => v.total >= x)?.mark), have: (i) => Math.floor(i.forge.volume),
+    levels: [["Furnace Fuel", "epic", 100_000, "Trade 100,000 LCAI in all on the launchpad"], ["Volcano", "legendary", 1_000_000, "Trade 1 million LCAI in all on the launchpad"]] },
+  { key: "quick", name: "The Foundry", scene: "shard", voice: "a race commentator who nearly missed it", ...forged((f) => f.fastBuys),
+    levels: [["Lightning Reflexes", "epic", 1, "Buy someone else's new coin within a minute of its launch"]] },
+  { key: "crown", name: "The Foundry", scene: "citadel", voice: "a dwarven king passing on the hammer, solemn and loud",
+    hit: (i, x) => now(i.forge.traderRank !== null && i.forge.traderRank <= x),
+    levels: [["Forge Royalty", "epic", 25, "Be one of the 25 biggest traders on the launchpad"], ["Lord of the Forge", "legendary", 5, "Be one of the 5 biggest traders on the launchpad"]] },
+  { key: "wire", name: "Lightchain Markets", scene: "spiral", voice: "an inventor watching a bulb light up for the first time",
+    hit: (i, x) => nth(i, i.facts.localSwaps.map((v) => v.mark), i.facts.localSwaps.length, x), have: (i) => i.facts.localSwaps.length,
+    levels: [["Lights On", "common", 1, "Make a swap on a Lightchain exchange"], ["White Hot", "epic", 50, "Make 50 swaps on Lightchain exchanges"]] },
+  { key: "flow", name: "Lightchain Markets", scene: "spire", voice: "a power station engineer reading the dials",
+    hit: (i, x) => { const m = i.facts.localSwaps.find((v) => v.total >= x); return m ? (i.facts.complete ? on(m.mark) : now(true)) : null; }, have: (i) => Math.floor(i.facts.localSwaps.at(-1)?.total ?? 0),
+    levels: [["Small Current", "common", 10_000, "Trade 10,000 LCAI in all on Lightchain exchanges"], ["Live Wire", "rare", 100_000, "Trade 100,000 LCAI in all on Lightchain exchanges"], ["Power Plant", "epic", 1_000_000, "Trade 1 million LCAI in all on Lightchain exchanges"], ["Supernova", "legendary", 10_000_000, "Trade 10 million LCAI in all on Lightchain exchanges"]] },
+  { key: "glow", name: "Lightchain Markets", scene: "whale", voice: "a lamplighter doing the evening round",
+    hit: (i, x) => { const m = i.facts.localPools.find((v) => (x === 1 ? true : v.total >= x)); return m ? (i.facts.complete ? on(m.mark) : now(true)) : null; },
+    levels: [["Keeper of the Glow", "rare", 1, "Put LCAI into a Lightchain pool"], ["The Deep End", "epic", 100_000, "Put 100,000 LCAI in all into Lightchain pools"]] },
 ];
 
 export const CARDS: CardDef[] = FAMILIES.flatMap((f) => f.levels.map(([title, rarity, need, unlock], n): Omit<CardDef, "no"> => ({

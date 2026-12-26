@@ -1,0 +1,40 @@
+name: Suggest a card
+description: An idea for a new trading card or a whole new category. No code needed.
+title: "Card idea: "
+labels: ["card idea"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you suggesting?
+      options: ["A new card", "A new category of cards"]
+    validations: { required: true }
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: Night Owl
+    validations: { required: true }
+  - type: textarea
+    id: rule
+    attributes:
+      label: How does a wallet earn it?
+      description: It has to be something visible on Ethereum or Lightchain, so the app can check it. For a category, list a few steps from easy to hard.
+      placeholder: Send a transaction between midnight and 5 am UTC
+    validations: { required: true }
+  - type: dropdown
+    id: rarity
+    attributes:
+      label: How rare should it be?
+      options: ["Common", "Rare", "Epic", "Legendary", "Not sure"]
+    validations: { required: true }
+  - type: input
+    id: example
+    attributes:
+      label: A wallet or transaction that should earn it
+      description: Optional. Only share public addresses you are happy to post here. Never post a seed phrase or a private key.
+  - type: textarea
+    id: art
+    attributes:
+      label: Picture idea
+      description: Optional. Describe it, or attach art you made and are happy to release under the project's MIT license.

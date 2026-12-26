@@ -8,6 +8,7 @@ import { readList, rpc, units } from "./chain";
 import { BRIDGE_ETH, BRIDGE_LCAI, JOB_REGISTRY, LCAI_ZAP, UNISWAP_POOL, labelFor } from "./contracts";
 import { db } from "./db";
 import { addrOf, ethHead, logRange, type Log } from "./ethlogs";
+import { forgeWeek, syncForge } from "./forge";
 import type { AiNote, Move, MoveKind, WeekReport, WeekTotals } from "./types";
 
 const DAY = 86400, WEEK = 7 * DAY, BLOCKS = WEEK / 12;
@@ -73,7 +74,7 @@ async function readLightchain(): Promise<Raw[]> {
   await Promise.all(list.map(async ({ address }) => {
     try {
       for (const action of ["txlist", "txlistinternal"] as const) {
-        for (const t of (await readList("lcai", action, address, {}, 1000)).rows) {
+        for (const t of (await readList("lcai", action, address, {}, 1000, true)).rows) {
           const ts = Number(t.timeStamp), lcai = units(t.value), from = t.from.toLowerCase(), to = (t.to || "").toLowerCase(), hash = (t.hash || t.transactionHash || "").toLowerCase();
           if (ts < since || lcai < config.week.minLcai || t.isError === "1" || t.callType === "delegatecall" || t.callType === "staticcall" || !to || from === to || skip.has(from) || skip.has(to)) continue;
           found.set(`${hash}:${from}:${to}`, { chain: "lcai", hash, ts, from, to, lcai, kind: to === DEAD ? "burn" : "transfer" });
@@ -89,7 +90,7 @@ export async function refreshWeek(): Promise<void> {
   if (g.__lrweek) return;
   g.__lrweek = true;
   try {
-    const [eth, lcai] = await Promise.all([readEthereum(), readLightchain()]);
+    const [eth, lcai] = await Promise.all([readEthereum(), readLightchain(), syncForge().catch((e) => console.warn(`[forge] ${e.message}`))]);
     const d = db();
     d.transaction(() => {
       d.exec("DELETE FROM moves");
@@ -108,7 +109,7 @@ export function getWeek(limit = 100): WeekReport | null {
   if (!head) return null;
   const rows = db().prepare("SELECT chain, hash, ts, sender, receiver, lcai, kind FROM moves ORDER BY ts DESC LIMIT ?").all(limit) as (Raw & { sender: string; receiver: string })[];
   return {
-    ...head, min: config.week.minLcai, recap: JSON.parse(kvGet("week_recap") ?? "null") as AiNote | null,
+    ...head, forge: forgeWeek(Math.floor(Date.now() / 1000) - WEEK), min: config.week.minLcai, recap: JSON.parse(kvGet("week_recap") ?? "null") as AiNote | null,
     moves: rows.map(({ sender, receiver, ...m }) => ({ ...m, from: sender, to: receiver, fromLabel: labelFor(sender), toLabel: labelFor(receiver) })),
   };
 }
@@ -127,6 +128,7 @@ async function writeRecap(): Promise<void> {
     `LCAI bought on Uniswap this week: ${f(t.bought)} in ${f(t.buys)} trades`, `LCAI sold on Uniswap this week: ${f(t.sold)} in ${f(t.sells)} trades`,
     gap ? `Net: ${f(Math.abs(gap))} more ${gap > 0 ? "bought than sold" : "sold than bought"}` : "Buying and selling were even",
     `Bridged from Ethereum to Lightchain: ${f(t.toLightchain)}`, `Bridged from Lightchain to Ethereum: ${f(t.toEthereum)}`,
+    ...(w.forge ? [`Coins launched on the Lightchain launchpad: ${f(w.forge.launched)}`, `Launchpad coins that graduated to an exchange: ${f(w.forge.graduated)}`] : []),
     `Moves of ${f(w.min)} LCAI or more: ${f(w.moves.length)}`,
     ...top.map((m, i) => `Big move ${i + 1}: ${f(m.lcai)} LCAI ${SAY[m.kind]}${m.fromLabel && m.kind === "transfer" ? `, from ${m.fromLabel}` : ""}${m.toLabel && m.kind === "transfer" ? `, to ${m.toLabel}` : ""}`),
   ].join("\n");

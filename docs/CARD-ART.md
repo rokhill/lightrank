@@ -1,6 +1,6 @@
 # Card art
 
-The app ships with eight scenes shared by all 60 cards. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. It is shown exactly as drawn.
+The app ships with eight scenes shared by all 85 cards. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. It is shown exactly as drawn.
 
 **Size:** square, 1024 x 1024. Keep the subject near the middle, because each frame crops the edges a little.
 
@@ -72,3 +72,28 @@ The app ships with eight scenes shared by all 60 cards. To give a card its own p
 | 58 | build-2 | Master Builder | epic | Deploy 5 contracts |
 | 59 | pioneer-1 | Early Settler | epic | Use Lightchain within 30 days of its launch |
 | 60 | pioneer-2 | Genesis Week | legendary | Use Lightchain in its first week |
+| 61 | launch-1 | Strike the Anvil | rare | Launch a coin on Lightchain |
+| 62 | launch-2 | Serial Smith | epic | Launch 5 coins on Lightchain |
+| 63 | gown-1 | Cap and Gown | legendary | Launch a coin that graduates to an exchange |
+| 64 | gown-2 | Dynasty | legendary | Launch 3 coins that graduate |
+| 65 | scout-1 | Early Believer | rare | Buy someone else's new coin that goes on to graduate |
+| 66 | scout-2 | Talent Scout | epic | Buy 5 new coins that go on to graduate |
+| 67 | scout-3 | Kingmaker | legendary | Buy 10 new coins that go on to graduate |
+| 68 | push-1 | The Final Push | epic | Make the buy that graduates a coin |
+| 69 | curve-1 | First Spark | common | Buy a coin on the launchpad |
+| 70 | curve-2 | Full Rack | rare | Buy 10 different launchpad coins |
+| 71 | curve-3 | The Whole Shop | epic | Buy 25 different launchpad coins |
+| 72 | opener-1 | First in Line | rare | Be the first to buy someone else's new coin |
+| 73 | fuel-1 | Furnace Fuel | epic | Trade 100,000 LCAI in all on the launchpad |
+| 74 | fuel-2 | Volcano | legendary | Trade 1 million LCAI in all on the launchpad |
+| 75 | quick-1 | Lightning Reflexes | epic | Buy someone else's new coin within a minute of its launch |
+| 76 | crown-1 | Forge Royalty | epic | Be one of the 25 biggest traders on the launchpad |
+| 77 | crown-2 | Lord of the Forge | legendary | Be one of the 5 biggest traders on the launchpad |
+| 78 | wire-1 | Lights On | common | Make a swap on a Lightchain exchange |
+| 79 | wire-2 | White Hot | epic | Make 50 swaps on Lightchain exchanges |
+| 80 | flow-1 | Small Current | common | Trade 10,000 LCAI in all on Lightchain exchanges |
+| 81 | flow-2 | Live Wire | rare | Trade 100,000 LCAI in all on Lightchain exchanges |
+| 82 | flow-3 | Power Plant | epic | Trade 1 million LCAI in all on Lightchain exchanges |
+| 83 | flow-4 | Supernova | legendary | Trade 10 million LCAI in all on Lightchain exchanges |
+| 84 | glow-1 | Keeper of the Glow | rare | Put LCAI into a Lightchain pool |
+| 85 | glow-2 | The Deep End | epic | Put 100,000 LCAI in all into Lightchain pools |
