@@ -2,6 +2,9 @@
  * Ethereum holder balances without an explorer. LCAI is an ERC-20, so every balance and every transfer is in the node's Transfer
  * logs. The first scan reads all of them. Later scans read only the new blocks.
  */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { config } from "./config";
 import { LCAI_TOKEN } from "./contracts";
 import { db } from "./db";
@@ -54,13 +57,28 @@ async function verify(block: number): Promise<void> {
   const wrong = top.filter((r, i) => BigInt(real[i]) !== BigInt(r.bal)).length;
   if (!top.length || minus.c || wrong) {
     d.exec("DELETE FROM eth_token; DELETE FROM kv WHERE k='eth_cursor'");
+    kvSet("no_seed", "1"); // Next time, read everything from the chain.
     throw new Error(`Ethereum balances from the logs do not match the token (${wrong} of ${top.length} differ, ${minus.c} negative). The scan will start over`);
   }
+}
+
+export const SEED = join(/* turbopackIgnore: true */ process.cwd(), "seed/eth-balances.json.gz");
+/**
+ * Reading the token's whole history takes about half an hour, so the repository carries a saved copy of the balances at
+ * one block. A fresh install starts there and reads only newer blocks. The result is still checked against the token.
+ */
+export function loadSeed(file = SEED): void {
+  if (config.demo || kvGet("eth_cursor") !== undefined || kvGet("no_seed") || !existsSync(/* turbopackIgnore: true */ file)) return;
+  const s = JSON.parse(gunzipSync(readFileSync(/* turbopackIgnore: true */ file)).toString()) as { block: number; balances: [string, string][] };
+  const d = db(), put = d.prepare("INSERT OR REPLACE INTO eth_token(address,bal,amt) VALUES (?,?,?)");
+  d.transaction(() => { for (const [a, b] of s.balances) put.run(a, b, units(b)); kvSet("eth_cursor", String(s.block)); })();
+  console.log(`[eth scan] started from the saved balances at block ${s.block.toLocaleString("en-US")}`);
 }
 
 /** Brings the stored balances up to the current block. The first run reads the token's whole life, later runs only the new blocks. */
 export async function syncEthToken(): Promise<void> {
   const d = db();
+  loadSeed();
   const head = await ethHead();
   let cursor = Number(kvGet("eth_cursor") ?? config.ethStartBlock - 1);
   if (cursor >= head) return;

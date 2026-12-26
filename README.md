@@ -18,7 +18,7 @@ npm run build
 npm start                    # http://localhost:3100
 ```
 
-The first holder count starts on its own and takes several minutes. Ranks appear when it finishes.
+The first holder count starts on its own and usually takes a few minutes. Ranks, supply and the weekly page appear when it finishes. It starts from saved Ethereum balances in `seed/` and reads only newer blocks, then checks the largest balances against the token contract. Delete `seed/` to rebuild everything from the chain, which takes about half an hour.
 
 **No key, or no network?** `npm run demo` runs the same app on made-up chain data. In Settings, choose Load a copy and pick `data/demo-wallets.json`.
 
@@ -38,7 +38,7 @@ To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
 
 ## How it works
 
-- **Rank.** An address belongs to the same owner on both chains, so its LCAI token balance on Ethereum and its native LCAI on Lightchain are added together. The app builds the holder list every six hours: Lightchain from Lightscan, Ethereum from the LCAI token's Transfer logs (the first scan reads the token's whole history and takes a few minutes, later ones read only new blocks), then places live balances against that count. Contracts are left out. So is the bridge vault, because counting it would count bridged LCAI twice. LCAI that is staked or sitting in a pool belongs to a contract, so it does not count toward a wallet's rank. Exchange wallets that are not contracts do appear.
+- **Rank.** An address belongs to the same owner on both chains, so its LCAI token balance on Ethereum and its native LCAI on Lightchain are added together. The app builds the holder list every six hours: Lightchain from Lightscan, Ethereum from the LCAI token's Transfer logs (starting from the saved balances in `seed/`, then only new blocks), then places live balances against that count. Contracts are left out. So is the bridge vault, because counting it would count bridged LCAI twice. LCAI that is staked or sitting in a pool belongs to a contract, so it does not count toward a wallet's rank. Exchange wallets that are not contracts do appear.
 - **Tiers.** Violet is the top 100, Gold the top 1,000, Silver the top 5,000, Bronze everyone else with a rank.
 - **Cards.** There are 60, defined in `lib/cards.ts`. Code decides every unlock from chain data and stores the transaction that earned it. Cards are kept once earned. Cards for a balance or rank have no transaction, so they carry the date they were first seen.
 - **The model's job.** It writes each card's line, reviews wallets, explains transactions, compares wallets, recaps the week and answers questions. It never supplies a figure: card lines containing digits are refused, and any number in an answer that is not in the wallet's data is flagged to the reader.

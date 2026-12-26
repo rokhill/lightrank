@@ -46,7 +46,7 @@ await step("Wallet events", async () => {
   const ev = buildEvents(probe, { eth: { txs: a.rows, tokens: b.rows }, lcai: { txs: d.rows, internals: e.rows } });
   return `${a.rows.length} Ethereum, ${b.rows.length} LCAI token, ${d.rows.length} Lightchain, ${e.rows.length} internal rows became ${ev.length} events`;
 });
-console.log("...   Reading every LCAI transfer on Ethereum. The first time can take several minutes, and it picks up where it left off if stopped.");
+console.log("...   Reading every LCAI transfer on Ethereum. It starts from saved balances if there are any, and picks up where it left off if stopped.");
 await step("Ethereum holders", async () => {
   const { value } = await holderPages("eth").next(); must(!!value?.length, "the list was empty");
   const { c } = db().prepare("SELECT COUNT(*) c FROM eth_token WHERE amt>0").get() as { c: number };

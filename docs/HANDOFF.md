@@ -24,11 +24,11 @@ There is no smart contract, no wallet key and no user account. The only secrets 
 
 ## Data
 
-Everything is in one SQLite file, `data/lightrank.db`. It can be deleted. The app rebuilds it from the chains, but card lines are written again and the first Ethereum scan takes 20 to 30 minutes.
+Everything is in one SQLite file, `data/lightrank.db`. It can be deleted. The app rebuilds it from the chains, but AI text is written again. A rebuild starts from `seed/eth-balances.json.gz`. Run `npm run seed` now and then and commit the file, so new installs stay fast.
 
 ## Handing over
 
 1. The new maintainer clones the repository and runs `npm install`, `npm test` and `npm run check`.
 2. They create their own API key. Do not pass yours on.
-3. Copy `data/lightrank.db` across to skip the first scan.
+3. Copy `data/lightrank.db` across to keep the AI text already paid for.
 4. Move the domain and update the maintainer in `README.md`.

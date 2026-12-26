@@ -97,3 +97,14 @@ test("a trade routed through other contracts counts once, from seller to pool", 
   assert.deepEqual(netMove([{ from: "me", to: "router", lcai: 100 }, { from: "router", to: "pool", lcai: 99 }, { from: "router", to: "fee", lcai: 1 }]), { from: "me", to: "pool", lcai: 99 });
   assert.equal(netMove([{ from: "me", to: "me", lcai: 5 }]), null);
 });
+
+test("saved balances are written and loaded back exactly", async () => {
+  const { gzipSync } = await import("node:zlib"), { mkdtempSync, writeFileSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "lr-seed-")), file = join(dir, "s.gz"), { config } = await import("../lib/config");
+  config.dbPath = join(dir, "t.db"); config.demo = false;
+  writeFileSync(file, gzipSync(JSON.stringify({ block: 123, balances: [["0xabc", "1500000000000000001"]] })));
+  const { loadSeed } = await import("../lib/ethlogs"), { db } = await import("../lib/db");
+  loadSeed(file); loadSeed(file);
+  assert.deepEqual(db().prepare("SELECT bal, amt FROM eth_token").all(), [{ bal: "1500000000000000001", amt: 1.5 }]);
+  assert.deepEqual(db().prepare("SELECT v FROM kv WHERE k='eth_cursor'").get(), { v: "123" });
+});
