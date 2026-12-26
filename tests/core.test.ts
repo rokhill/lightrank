@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cardLine, clean, strayNumbers } from "../lib/ai";
+import { CARDS, type CardInput } from "../lib/cards";
+import { BRIDGE_ETH, BRIDGE_LCAI, JOB_REGISTRY, LCAI_TOKEN, LCAI_ZAP } from "../lib/contracts";
+import { buildEvents, buildFacts, type RawHistory } from "../lib/facts";
+
+const ME = "0x" + "a".repeat(40), YOU = "0x" + "b".repeat(40), DAY = 86400, T0 = Date.UTC(2026, 5, 1, 12) / 1000;
+const e18 = (n: number) => (BigInt(Math.round(n * 1000)) * 10n ** 15n).toString();
+let k = 0;
+const tx = (ts: number, to: string, value = 0, input = "0x", from = ME, hash = `0x${(++k).toString(16).padStart(64, "0")}`) => ({ hash, timeStamp: String(ts), from, to, value: e18(value), input, isError: "0" });
+const tok = (ts: number, from: string, to: string, v: number, hash = `0x${(++k).toString(16).padStart(64, "0")}`, contractAddress = LCAI_TOKEN) => ({ hash, timeStamp: String(ts), from, to, value: e18(v), contractAddress });
+const raw = (p: { et?: any[]; ek?: any[]; lt?: any[]; li?: any[] }): RawHistory => ({ eth: { txs: p.et ?? [], tokens: p.ek ?? [] }, lcai: { txs: p.lt ?? [], internals: p.li ?? [] } });
+const facts = (r: RawHistory, now: number, o: Partial<{ sentCount: number; holding: boolean; complete: boolean }> = {}) => { const ev = buildEvents(ME, r); return buildFacts(ev, { sentCount: ev.filter((e) => e.sent).length, holding: true, complete: true, now, ...o }); };
+const input = (f: ReturnType<typeof facts>, now: number, x: Partial<CardInput> = {}): CardInput => ({ facts: f, now, rank: null, balances: { ethNative: 0, lcaiOnEth: 0, lcaiNative: 0, lcaiTotal: 0, usd: 0 }, ...x });
+const got = (i: CardInput) => CARDS.filter((c) => c.test(i)).map((c) => c.id);
+
+test("a bridge trip to Lightchain is one event, and the LCAI is not counted as sold", () => {
+  const h = "0x" + "1".repeat(64);
+  const ev = buildEvents(ME, raw({ et: [{ ...tx(T0, BRIDGE_ETH, 0.001, "0x81b4e8b4"), hash: h }], ek: [tok(T0, ME, BRIDGE_ETH, 500, h)], li: [tok(T0 + 90, BRIDGE_LCAI, ME, 500)] }));
+  assert.equal(ev.length, 1);
+  assert.deepEqual([ev[0].kind, ev[0].toChain, ev[0].lcai, ev[0].dir, !!ev[0].landedHash], ["bridge", "lcai", 500, "none", true]);
+});
+test("a bridge trip back to Ethereum joins up too", () => {
+  const ev = buildEvents(ME, raw({ lt: [tx(T0, BRIDGE_LCAI, 40, "0x81b4e8b4")], ek: [tok(T0 + 60, BRIDGE_ETH, ME, 40)] }));
+  assert.equal(ev.length, 1); assert.equal(ev[0].toChain, "eth"); assert.equal(ev[0].lcai, 40);
+});
+test("a zap from ETH takes its LCAI amount from the delivery", () => {
+  const ev = buildEvents(ME, raw({ et: [tx(T0, LCAI_ZAP, 0.05, "0xdeadbeef")], li: [tok(T0 + 100, BRIDGE_LCAI, ME, 900)] }));
+  assert.equal(ev.length, 1); assert.equal(ev[0].lcai, 900);
+});
+test("spam tokens and zero-value poisoning never appear", () => {
+  assert.equal(buildEvents(ME, raw({ ek: [tok(T0, YOU, ME, 1e6, undefined, YOU), tok(T0, ME, YOU, 0)], lt: [tx(T0, ME, 0, "0x", YOU)] })).length, 0);
+});
+test("direction and type of ordinary actions", () => {
+  const h = "0x" + "2".repeat(64), R = "0x0fA126B579eA894baD98D89815B3494640d29ac6";
+  const ev = buildEvents(ME, raw({ et: [{ ...tx(T0, "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45", 0.1, "0x5ae401dc"), hash: h }], ek: [tok(T0, YOU, ME, 100, h)], lt: [tx(T0 + 1, R, 5, "0x7ff36ab5"), tx(T0 + 2, R, 5, "0xf305d719"), tx(T0 + 3, JOB_REGISTRY, 0.02, "0x01"), tx(T0 + 4, YOU, 3), tx(T0 + 5, ME, 3, "0x", YOU), tx(T0 + 6, "", 0, "0x6080")] }));
+  assert.deepEqual(ev.map((e) => `${e.kind}:${e.dir}`).reverse(), ["swap:in", "swap:out", "liquidity:out", "ai_job:out", "send:out", "receive:in", "deploy:none"]);
+});
+test("selling LCAI on Lightchain, where the coins arrive as an internal transfer, reads as money in", () => {
+  const h = "0x" + "3".repeat(64);
+  const [e] = buildEvents(ME, raw({ lt: [{ ...tx(T0, "0x0fA126B579eA894baD98D89815B3494640d29ac6", 0, "0x18cbafe5"), hash: h }], li: [tok(T0, YOU, ME, 70, h)] }));
+  assert.deepEqual([e.kind, e.dir, e.lcai], ["swap", "in", 70]);
+});
+test("holding survives bridging, breaks on a sale, and stops while a wallet is empty", () => {
+  const now = T0 + 100 * DAY;
+  const held = facts(raw({ ek: [tok(T0, YOU, ME, 1000)], lt: [tx(T0 + 50 * DAY, BRIDGE_LCAI, 10, "0x1")] }), now);
+  assert.equal(Math.round(held.bestHoldDays), 100);
+  const sold = facts(raw({ ek: [tok(T0, YOU, ME, 1000)], lt: [tx(T0 + 60 * DAY, YOU, 10)] }), now);
+  assert.equal(Math.round(sold.bestHoldDays), 60);
+  const empty = facts(raw({ ek: [tok(T0, YOU, ME, 10), tok(T0 + 95 * DAY, YOU, ME, 10)], lt: [tx(T0 + 5 * DAY, YOU, 10)] }), now);
+  assert.equal(Math.round(empty.bestHoldDays), 5);
+});
+test("streaks need consecutive days", () => {
+  const f = facts(raw({ lt: [0, 1, 2, 5, 6].map((d) => tx(T0 + d * DAY, YOU, 1)) }), T0 + 9 * DAY);
+  assert.equal(f.streak, 3);
+  assert.ok(got(input(f, T0 + 9 * DAY)).includes("streak-1"));
+});
+test("cards carry the date and transaction that earned them", () => {
+  const r = raw({ lt: Array.from({ length: 30 }, (_, i) => tx(T0 + i * 3600, YOU, 1)) }), f = facts(r, T0 + DAY * 3);
+  const hit = CARDS.find((c) => c.id === "steps-2")!.test(input(f, T0 + DAY * 3))!;
+  assert.equal(hit.at, T0 + 24 * 3600); assert.equal(hit.mark!.hash, r.lcai.txs[24].hash);
+});
+test("a cut-off history never invents a date, a holding streak or an age", () => {
+  const f = facts(raw({ ek: [tok(T0 - 900 * DAY, YOU, ME, 1000)], lt: [tx(T0, YOU, 0.1)] }), T0, { complete: false, sentCount: 5000 }), i = input(f, T0), ids = got(i);
+  assert.ok(ids.includes("steps-4")); assert.equal(CARDS.find((c) => c.id === "steps-4")!.test(i)!.at, null);
+  assert.ok(!ids.some((x) => /^(age|hold|pioneer)-/.test(x)));
+});
+test("rank and stack cards follow their thresholds", () => {
+  const f = facts(raw({}), T0), b = { ethNative: 0, lcaiOnEth: 60_000, lcaiNative: 50_000, lcaiTotal: 110_000, usd: 0 };
+  assert.deepEqual(got(input(f, T0, { rank: 412, balances: b })).sort(), ["rank-1", "rank-2", "rank-3", "stack-1", "stack-2", "stack-3", "worlds-2"]);
+});
+test("an empty wallet earns nothing", () => assert.deepEqual(got(input(facts(raw({}), T0, { holding: false }), T0)), []));
+test("there are 60 cards with unique ids and titles", () => {
+  assert.equal(CARDS.length, 60); assert.equal(new Set(CARDS.map((c) => c.id)).size, 60); assert.equal(new Set(CARDS.map((c) => c.title)).size, 60);
+});
+test("card lines with figures or links are refused", () => {
+  assert.equal(cardLine("<think>hmm 42</think>\"A quiet climber who never looks down.\""), "A quiet climber who never looks down.");
+  assert.equal(cardLine("It made 42 trades before lunch today."), null);
+  assert.equal(cardLine("Visit https://scam.example for prizes now."), null);
+  assert.equal(clean("<think>never closed"), "");
+});
+test("numbers the model made up are caught", () => {
+  assert.deepEqual(strayNumbers("It holds 1,200 LCAI and ranks 7.", '{"lcai":1200,"rank":412}'), ["7"]);
+});
+
+test("a delegatecall does not cancel the payment it runs inside", async () => {
+  const { buildEvents } = await import("../lib/facts");
+  const me = "0x" + "1".repeat(40), row = { transactionHash: "0x" + "a".repeat(64), timeStamp: "1798267782", value: "20250000000000000", isError: "0" };
+  const ev = buildEvents(me, { eth: { txs: [], tokens: [] }, lcai: { txs: [], internals: [
+    { ...row, callType: "delegatecall", from: me, to: "0x" + "2".repeat(40) }, { ...row, callType: "call", from: "0x" + "3".repeat(40), to: me }] } });
+  assert.equal(ev.length, 1); assert.equal(ev[0].dir, "in"); assert.equal(ev[0].lcai, 0.02025);
+});
+
+test("a trade routed through other contracts counts once, from seller to pool", async () => {
+  const { netMove } = await import("../lib/week");
+  assert.deepEqual(netMove([{ from: "me", to: "router", lcai: 100 }, { from: "router", to: "pool", lcai: 99 }, { from: "router", to: "fee", lcai: 1 }]), { from: "me", to: "pool", lcai: 99 });
+  assert.equal(netMove([{ from: "me", to: "me", lcai: 5 }]), null);
+});

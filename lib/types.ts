@@ -1,0 +1,121 @@
+export type MoveKind = "buy" | "sell" | "add_liquidity" | "remove_liquidity" | "to_lightchain" | "to_ethereum" | "burn" | "transfer";
+export interface Move { chain: Chain; hash: string; ts: number; from: string; to: string; fromLabel: string | null; toLabel: string | null; lcai: number; kind: MoveKind }
+export interface WeekTotals { bought: number; sold: number; buys: number; sells: number; toLightchain: number; toEthereum: number; transfers: number }
+export interface WeekReport { at: number; min: number; totals: WeekTotals; moves: Move[]; recap: AiNote | null }
+export interface AiNote { text: string; proof: AiProof; stray?: string[] }
+export interface SupplyLine { address: string; name: string | null; eth: number; lcai: number }
+export interface SupplyReport {
+  at: number; circulating: number; ethTotal: number; vault: number; onEth: number; onLcai: number; burned: number; unbacked: number; launch: SupplyLine[];
+  excluded: SupplyLine[]; contracts: SupplyLine[];
+  previous: { at: number; circulating: number } | null; note: { text: string; proof: AiProof } | null;
+}
+export type Chain = "eth" | "lcai";
+export type Rarity = "common" | "rare" | "epic" | "legendary";
+export type Tier = "Violet" | "Gold" | "Silver" | "Bronze";
+
+export type Kind =
+  | "send" | "receive" | "bridge" | "swap" | "liquidity" | "launchpad"
+  | "ai_job" | "deploy" | "approve" | "call";
+
+/** One thing a wallet did. A bridge transfer is one event even though it touches both chains. */
+export interface WalletEvent {
+  chain: Chain;
+  hash: string;
+  ts: number;
+  kind: Kind;
+  dir: "in" | "out" | "none";
+  /** LCAI moved, in whole coins. */
+  lcai: number;
+  /** ETH moved, in whole coins. */
+  eth: number;
+  peer: string | null;
+  peerLabel: string | null;
+  failed: boolean;
+  /** The wallet signed this one itself. */
+  sent: boolean;
+  /** Bridge only: where it was going, and the matching transaction there once it lands. */
+  toChain?: Chain;
+  landedHash?: string;
+  landedTs?: number;
+}
+
+export interface Balances {
+  ethNative: number;
+  lcaiOnEth: number;
+  lcaiNative: number;
+  lcaiTotal: number;
+  usd: number | null;
+}
+
+export interface RankInfo {
+  /** Null when unranked: a contract, no LCAI, or below what the snapshot covers. */
+  rank: number | null;
+  tier: Tier | null;
+  of: number;
+  reason: "contract" | "empty" | "below" | "pending" | null;
+}
+
+export interface CardStats { txns: number; volumeUsd: number | null; streak: number; partial: boolean }
+
+export interface AiProof {
+  model: string; jobId: string; txHash: string | null; worker: string | null; at: number;
+}
+
+export interface WalletCard {
+  id: string;
+  no: number;
+  title: string;
+  family: string;
+  rarity: Rarity;
+  art: string;
+  /** The card has its own picture, so it is shown exactly as drawn. */
+  ownArt: boolean;
+  unlock: string;
+  unlocked: boolean;
+  unlockedAt: number | null;
+  /** True when the date is when we first saw it, not an on-chain time. */
+  observed: boolean;
+  evidence: { chain: Chain; hash: string } | null;
+  progress: { have: number; need: number } | null;
+  rank: number | null;
+  stats: CardStats | null;
+  flavor: string | null;
+  writing: "idle" | "writing" | "done" | "failed";
+  proof: AiProof | null;
+}
+
+export interface WalletSummary {
+  address: string;
+  isContract: boolean;
+  label: string | null;
+  balances: Balances;
+  rank: RankInfo;
+  chains: Chain[];
+  lastActivity: number | null;
+  unlocked: number;
+  totalCards: number;
+  newest: WalletCard | null;
+  warnings: string[];
+}
+
+export interface WalletDetail extends WalletSummary {
+  cards: WalletCard[];
+  stats: CardStats;
+  brief: { text: string; proof: AiProof } | null;
+}
+
+export interface FeedItem extends WalletEvent { address: string }
+
+export interface RankRow { rank: number; address: string; label: string | null; eth: number; lcai: number; total: number; tier: Tier }
+
+export interface AppStatus {
+  aiReady: boolean;
+  aiUsedToday: number;
+  aiDailyLimit: number;
+  demo: boolean;
+  snapshot: { at: number; holders: number; complete: boolean } | null;
+  snapshotRunning: boolean;
+  snapshotError: string | null;
+  price: { eth: number; lcai: number; at: number } | null;
+  project: { address: string; name: string }[];
+}

@@ -1,0 +1,74 @@
+# Card art
+
+The app ships with eight scenes shared by all 60 cards. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. It is shown exactly as drawn.
+
+**Size:** square, 1024 x 1024. Keep the subject near the middle, because each frame crops the edges a little.
+
+**Prompt to reuse for every card:**
+
+> Square fantasy illustration for a collectible card, painterly digital art, dramatic light, deep detail. Subject: [subject]. Main colors: [colors]. Original design. No text, no border, no frame, no logo, no watermark.
+
+**Colors by rarity:** common is slate grey and pale silver, rare is electric blue and cyan, epic is violet and magenta, legendary is gold with rainbow light.
+
+| No. | File name | Card | Rarity | Earned by |
+| --- | --- | --- | --- | --- |
+| 1 | steps-1 | First Light | common | Send your first transaction |
+| 2 | steps-2 | Switchback | common | Send 25 transactions |
+| 3 | steps-3 | High Camp | rare | Send 250 transactions |
+| 4 | steps-4 | Summit Fever | epic | Send 1,000 transactions |
+| 5 | age-1 | Sapling | common | Be active for 30 days |
+| 6 | age-2 | Deep Roots | common | Be active for 180 days |
+| 7 | age-3 | Ring Counter | rare | Be active for a year |
+| 8 | age-4 | Old Growth | epic | Be active for two years |
+| 9 | hold-1 | Steady Grip | common | Hold LCAI for 7 days without letting any go |
+| 10 | hold-2 | Cold Storage | common | Hold LCAI for 30 days without letting any go |
+| 11 | hold-3 | Crystal Grip | rare | Hold LCAI for 90 days without letting any go |
+| 12 | hold-4 | Diamond Hands | epic | Hold LCAI for 180 days without letting any go |
+| 13 | hold-5 | Unbreakable | legendary | Hold LCAI for a year without letting any go |
+| 14 | stack-1 | Shoreline | common | Hold 1,000 LCAI across both chains |
+| 15 | stack-2 | Open Water | common | Hold 10,000 LCAI across both chains |
+| 16 | stack-3 | Dolphin Pod | rare | Hold 100,000 LCAI across both chains |
+| 17 | stack-4 | Abyssal Whale | epic | Hold 1 million LCAI across both chains |
+| 18 | stack-5 | Leviathan | legendary | Hold 10 million LCAI across both chains |
+| 19 | rank-1 | Citizen | common | Reach the top 10,000 LCAI holders |
+| 20 | rank-2 | Gatekeeper | rare | Reach the top 2,500 LCAI holders |
+| 21 | rank-3 | Court Member | rare | Reach the top 500 LCAI holders |
+| 22 | rank-4 | High Council | epic | Reach the top 100 LCAI holders |
+| 23 | rank-5 | Celestial Throne | legendary | Reach the top 10 LCAI holders |
+| 24 | bridge-1 | First Crossing | common | Bridge LCAI once |
+| 25 | bridge-2 | Star Ferry | rare | Bridge LCAI 5 times |
+| 26 | bridge-3 | Event Horizon | epic | Bridge LCAI 25 times |
+| 27 | worlds-1 | Dual Citizen | common | Send transactions on both Ethereum and Lightchain |
+| 28 | worlds-2 | Split Stash | rare | Hold LCAI on both chains at once |
+| 29 | worlds-3 | Double Shift | rare | Use both chains on the same day |
+| 30 | swap-1 | First Trade | common | Make a swap |
+| 31 | swap-2 | Tape Reader | rare | Make 25 swaps |
+| 32 | swap-3 | Market Maven | epic | Make 100 swaps |
+| 33 | pool-1 | Pool Party | rare | Add or remove liquidity |
+| 34 | pool-2 | Tidekeeper | epic | Add or remove liquidity 10 times |
+| 35 | forge-1 | Forge Visitor | common | Use a Lightchain launchpad |
+| 36 | forge-2 | Hot Metal | rare | Use a launchpad 10 times |
+| 37 | forge-3 | Forge Master | epic | Use a launchpad 50 times |
+| 38 | ai-1 | Hello, Machine | common | Run an AI job on Lightchain |
+| 39 | ai-2 | Prompt Runner | rare | Run 10 AI jobs on Lightchain |
+| 40 | ai-3 | Void Whisperer | epic | Run 100 AI jobs on Lightchain |
+| 41 | ai-4 | Ghost Operator | legendary | Run 1,000 AI jobs on Lightchain |
+| 42 | streak-1 | Warming Up | common | Be active 3 days in a row |
+| 43 | streak-2 | Full Week | rare | Be active 7 days in a row |
+| 44 | streak-3 | Fortnight | epic | Be active 14 days in a row |
+| 45 | streak-4 | Eternal Flame | legendary | Be active 30 days in a row |
+| 46 | night-1 | Night Owl | common | Send a transaction between midnight and 5 am UTC |
+| 47 | night-2 | Graveyard Shift | rare | Send 10 transactions between midnight and 5 am UTC |
+| 48 | night-3 | Nocturne | epic | Send 50 transactions between midnight and 5 am UTC |
+| 49 | return-1 | Back Again | common | Come back after 30 quiet days |
+| 50 | return-2 | Long Slumber | rare | Come back after 90 quiet days |
+| 51 | return-3 | Risen | epic | Come back after 180 quiet days |
+| 52 | flip-1 | Paper Hands | common | Let LCAI go within a day of getting it |
+| 53 | flip-2 | Hot Potato | rare | Let LCAI go within an hour of getting it |
+| 54 | move-1 | Big Splash | rare | Move 100,000 LCAI in one go |
+| 55 | move-2 | Tidal Wave | epic | Move 1 million LCAI in one go |
+| 56 | move-3 | Sea Change | legendary | Move 10 million LCAI in one go |
+| 57 | build-1 | Cornerstone | rare | Deploy a contract |
+| 58 | build-2 | Master Builder | epic | Deploy 5 contracts |
+| 59 | pioneer-1 | Early Settler | epic | Use Lightchain within 30 days of its launch |
+| 60 | pioneer-2 | Genesis Week | legendary | Use Lightchain in its first week |

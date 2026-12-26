@@ -1,0 +1,109 @@
+import type { Facts, Mark } from "./facts";
+import type { Balances, Kind, Rarity } from "./types";
+
+export interface CardInput { facts: Facts; balances: Balances; rank: number | null; now: number }
+/** `at: null` means the condition holds now but has no on-chain date, so the unlock is dated when we saw it. */
+export interface Hit { at: number | null; mark: Mark | null }
+
+export interface CardDef {
+  id: string; no: number; family: string; title: string; rarity: Rarity; scene: string; unlock: string; voice: string;
+  test: (i: CardInput) => Hit | null;
+  progress: (i: CardInput) => { have: number; need: number } | null;
+}
+
+type Level = [title: string, rarity: Rarity, need: number, unlock: string];
+interface Family {
+  key: string; name: string; scene: string; voice: string; levels: Level[];
+  hit: (i: CardInput, need: number) => Hit | null;
+  have?: (i: CardInput) => number;
+}
+
+const DAY = 86400;
+const on = (m: Mark | null | undefined): Hit | null => (m ? { at: m.ts, mark: m } : null);
+
+/** The Nth time something happened. With a truncated history the Nth row is not the Nth ever, so leave it undated. */
+const nth = (i: CardInput, marks: Mark[], total: number, need: number): Hit | null =>
+  total < need ? null : i.facts.complete && marks[need - 1] ? on(marks[need - 1]) : { at: null, mark: null };
+const count = (kind: Kind) => ({
+  hit: (i: CardInput, need: number) => nth(i, i.facts.marks[kind], i.facts.counts[kind], need),
+  have: (i: CardInput) => i.facts.counts[kind],
+});
+const now = (ok: boolean): Hit | null => (ok ? { at: null, mark: null } : null);
+
+/** Lightchain mainnet went live on 7 May 2026. */
+const LAUNCH = Date.UTC(2026, 4, 7) / 1000;
+const firstLcai = (i: CardInput) => i.facts.sentMarks.find((m) => m.chain === "lcai" && m.ts >= LAUNCH) ?? null;
+
+const FAMILIES: Family[] = [
+  { key: "steps", name: "Footsteps", scene: "peaks", voice: "a mountain guide, proud and unhurried",
+    hit: (i, x) => nth(i, i.facts.sentMarks, i.facts.sentCount, x), have: (i) => i.facts.sentCount,
+    levels: [["First Light", "common", 1, "Send your first transaction"], ["Switchback", "common", 25, "Send 25 transactions"],
+      ["High Camp", "rare", 250, "Send 250 transactions"], ["Summit Fever", "epic", 1000, "Send 1,000 transactions"]] },
+  { key: "age", name: "Old Growth", scene: "grove", voice: "an ancient tree who has seen every season",
+    hit: (i, x) => (i.facts.complete && i.facts.first && i.now - i.facts.first.ts >= x * DAY ? { at: i.facts.first.ts + x * DAY, mark: i.facts.first } : null),
+    have: (i) => (i.facts.first ? Math.floor((i.now - i.facts.first.ts) / DAY) : 0),
+    levels: [["Sapling", "common", 30, "Be active for 30 days"], ["Deep Roots", "common", 180, "Be active for 180 days"],
+      ["Ring Counter", "rare", 365, "Be active for a year"], ["Old Growth", "epic", 730, "Be active for two years"]] },
+  { key: "hold", name: "Diamond Hands", scene: "spire", voice: "a jeweller who respects patience, dry and admiring",
+    hit: (i, x) => { const h = i.facts.complete ? i.facts.holds.find((o) => o.days >= x) : null; return h ? { at: h.from.ts + x * DAY, mark: h.from } : null; },
+    have: (i) => Math.floor(i.facts.bestHoldDays),
+    levels: [["Steady Grip", "common", 7, "Hold LCAI for 7 days without letting any go"], ["Cold Storage", "common", 30, "Hold LCAI for 30 days without letting any go"],
+      ["Crystal Grip", "rare", 90, "Hold LCAI for 90 days without letting any go"], ["Diamond Hands", "epic", 180, "Hold LCAI for 180 days without letting any go"],
+      ["Unbreakable", "legendary", 365, "Hold LCAI for a year without letting any go"]] },
+  { key: "stack", name: "The Deep", scene: "whale", voice: "an old sailor describing something enormous under the boat",
+    hit: (i, x) => now(i.balances.lcaiTotal >= x), have: (i) => Math.floor(i.balances.lcaiTotal),
+    levels: [["Shoreline", "common", 1_000, "Hold 1,000 LCAI across both chains"], ["Open Water", "common", 10_000, "Hold 10,000 LCAI across both chains"],
+      ["Dolphin Pod", "rare", 100_000, "Hold 100,000 LCAI across both chains"], ["Abyssal Whale", "epic", 1_000_000, "Hold 1 million LCAI across both chains"],
+      ["Leviathan", "legendary", 10_000_000, "Hold 10 million LCAI across both chains"]] },
+  { key: "rank", name: "The Citadel", scene: "citadel", voice: "a royal herald announcing a guest at court",
+    hit: (i, x) => now(i.rank !== null && i.rank <= x),
+    levels: [["Citizen", "common", 10_000, "Reach the top 10,000 LCAI holders"], ["Gatekeeper", "rare", 2_500, "Reach the top 2,500 LCAI holders"],
+      ["Court Member", "rare", 500, "Reach the top 500 LCAI holders"], ["High Council", "epic", 100, "Reach the top 100 LCAI holders"],
+      ["Celestial Throne", "legendary", 10, "Reach the top 10 LCAI holders"]] },
+  { key: "bridge", name: "Crossings", scene: "spiral", voice: "a calm starship captain logging a jump between worlds", ...count("bridge"),
+    levels: [["First Crossing", "common", 1, "Bridge LCAI once"], ["Star Ferry", "rare", 5, "Bridge LCAI 5 times"], ["Event Horizon", "epic", 25, "Bridge LCAI 25 times"]] },
+  { key: "worlds", name: "Two Worlds", scene: "shard", voice: "a traveller with two passports, amused by borders",
+    hit: (i, x) => (x === 1 ? on(i.facts.bothChains) : x === 2 ? now(i.balances.lcaiNative >= 1 && i.balances.lcaiOnEth >= 1) : on(i.facts.sameDay)),
+    levels: [["Dual Citizen", "common", 1, "Send transactions on both Ethereum and Lightchain"], ["Split Stash", "rare", 2, "Hold LCAI on both chains at once"],
+      ["Double Shift", "rare", 3, "Use both chains on the same day"]] },
+  { key: "swap", name: "The Exchange", scene: "spire", voice: "a fast-talking market trader", ...count("swap"),
+    levels: [["First Trade", "common", 1, "Make a swap"], ["Tape Reader", "rare", 25, "Make 25 swaps"], ["Market Maven", "epic", 100, "Make 100 swaps"]] },
+  { key: "pool", name: "Liquidity", scene: "whale", voice: "a lighthouse keeper, quietly keeping things running", ...count("liquidity"),
+    levels: [["Pool Party", "rare", 1, "Add or remove liquidity"], ["Tidekeeper", "epic", 10, "Add or remove liquidity 10 times"]] },
+  { key: "forge", name: "Launchpad", scene: "ruins", voice: "a blacksmith who has seen a lot of strange requests", ...count("launchpad"),
+    levels: [["Forge Visitor", "common", 1, "Use a Lightchain launchpad"], ["Hot Metal", "rare", 10, "Use a launchpad 10 times"], ["Forge Master", "epic", 50, "Use a launchpad 50 times"]] },
+  { key: "ai", name: "Machine Minds", scene: "spiral", voice: "a friendly machine speaking to one of its own", ...count("ai_job"),
+    levels: [["Hello, Machine", "common", 1, "Run an AI job on Lightchain"], ["Prompt Runner", "rare", 10, "Run 10 AI jobs on Lightchain"],
+      ["Void Whisperer", "epic", 100, "Run 100 AI jobs on Lightchain"], ["Ghost Operator", "legendary", 1000, "Run 1,000 AI jobs on Lightchain"]] },
+  { key: "streak", name: "Unbroken", scene: "grove", voice: "a running coach on a cold morning",
+    hit: (i, x) => on(i.facts.streakMarks[x - 1]), have: (i) => i.facts.streak,
+    levels: [["Warming Up", "common", 3, "Be active 3 days in a row"], ["Full Week", "rare", 7, "Be active 7 days in a row"],
+      ["Fortnight", "epic", 14, "Be active 14 days in a row"], ["Eternal Flame", "legendary", 30, "Be active 30 days in a row"]] },
+  { key: "night", name: "Night Shift", scene: "peaks", voice: "a late-night radio host",
+    hit: (i, x) => (i.facts.nightMarks.length >= x ? on(i.facts.nightMarks[x - 1]) : null), have: (i) => i.facts.nightMarks.length,
+    levels: [["Night Owl", "common", 1, "Send a transaction between midnight and 5 am UTC"], ["Graveyard Shift", "rare", 10, "Send 10 transactions between midnight and 5 am UTC"],
+      ["Nocturne", "epic", 50, "Send 50 transactions between midnight and 5 am UTC"]] },
+  { key: "return", name: "The Return", scene: "ruins", voice: "a sardonic ghost welcoming someone home",
+    hit: (i, x) => on(i.facts.gaps.find((g) => g.days >= x)?.mark), have: (i) => Math.floor(i.facts.gaps.reduce((m, g) => Math.max(m, g.days), 0)),
+    levels: [["Back Again", "common", 30, "Come back after 30 quiet days"], ["Long Slumber", "rare", 90, "Come back after 90 quiet days"], ["Risen", "epic", 180, "Come back after 180 quiet days"]] },
+  { key: "flip", name: "Paper Hands", scene: "shard", voice: "a friendly roast comic, never cruel",
+    hit: (i, x) => (i.facts.fastestFlip && i.facts.fastestFlip.seconds <= x * 3600 ? on(i.facts.fastestFlip.mark) : null),
+    levels: [["Paper Hands", "common", 24, "Let LCAI go within a day of getting it"], ["Hot Potato", "rare", 1, "Let LCAI go within an hour of getting it"]] },
+  { key: "move", name: "Heavy Traffic", scene: "whale", voice: "a sports commentator losing their composure",
+    hit: (i, x) => on(i.facts.moves.find((m) => m.lcai >= x)?.mark), have: (i) => Math.floor(i.facts.moves.reduce((m, v) => Math.max(m, v.lcai), 0)),
+    levels: [["Big Splash", "rare", 100_000, "Move 100,000 LCAI in one go"], ["Tidal Wave", "epic", 1_000_000, "Move 1 million LCAI in one go"],
+      ["Sea Change", "legendary", 10_000_000, "Move 10 million LCAI in one go"]] },
+  { key: "build", name: "Architects", scene: "citadel", voice: "an architect showing visitors around", ...count("deploy"),
+    levels: [["Cornerstone", "rare", 1, "Deploy a contract"], ["Master Builder", "epic", 5, "Deploy 5 contracts"]] },
+  { key: "pioneer", name: "Pioneers", scene: "shard", voice: "a historian writing about day one",
+    hit: (i, x) => { const m = firstLcai(i); return i.facts.complete && m && m.ts < LAUNCH + x * DAY ? on(m) : null; },
+    levels: [["Early Settler", "epic", 30, "Use Lightchain within 30 days of its launch"], ["Genesis Week", "legendary", 7, "Use Lightchain in its first week"]] },
+];
+
+export const CARDS: CardDef[] = FAMILIES.flatMap((f) => f.levels.map(([title, rarity, need, unlock], n): Omit<CardDef, "no"> => ({
+  id: `${f.key}-${n + 1}`, family: f.name, title, rarity, scene: f.scene, unlock, voice: f.voice,
+  test: (i) => f.hit(i, need),
+  progress: (i) => (f.have ? { have: Math.min(f.have(i), need), need } : null),
+}))).map((c, i) => ({ ...c, no: i + 1 }));
+
+export const CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));

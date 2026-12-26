@@ -1,0 +1,76 @@
+# LightRank
+
+Your LCAI rank across Ethereum and Lightchain in one number, and a binder of trading cards your wallet earns by doing things on chain. An open model on the Lightchain network reviews any wallet on request, explains any transaction in plain words, calls wallet matchups and writes a weekly recap a community can post to Discord. Every answer keeps its on-chain job ID.
+
+## Run it
+
+You need Node 20.9 or newer.
+
+```bash
+npm install
+cp .env.example .env.local   # add LIGHTCHAIN_API_KEY
+npm run check                # tests every live service and says what is wrong
+npm run build
+npm start                    # http://localhost:3100
+```
+
+The first holder count starts on its own and takes several minutes. Ranks appear when it finishes.
+
+**No key, or no network?** `npm run demo` runs the same app on made-up chain data. In Settings, choose Load a copy and pick `data/demo-wallets.json`.
+
+## Try the AI
+
+Every one of these runs a real job on Lightchain. The job ID appears under the answer and on the AI jobs page.
+
+1. Open **Ranks** and click any wallet, or paste an address you know.
+2. Press **Review this wallet**.
+3. Open **Recent activity** and press **What happened?** on any line.
+4. Press **Compare with another wallet**, pick a second address, then **Call the match**.
+5. Open **This week** for the recap. **Copy for Discord** puts it on your clipboard.
+
+An answer usually takes from a few seconds to a couple of minutes. If one fails, the page says why and lets you try again. Nothing else in the app depends on it. If the key runs out of credit, ranks, cards, activity and supply keep working.
+
+To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
+
+## How it works
+
+- **Rank.** An address belongs to the same owner on both chains, so its LCAI token balance on Ethereum and its native LCAI on Lightchain are added together. The app builds the holder list every six hours: Lightchain from Lightscan, Ethereum from the LCAI token's Transfer logs (the first scan reads the token's whole history and takes a few minutes, later ones read only new blocks), then places live balances against that count. Contracts are left out. So is the bridge vault, because counting it would count bridged LCAI twice. LCAI that is staked or sitting in a pool belongs to a contract, so it does not count toward a wallet's rank. Exchange wallets that are not contracts do appear.
+- **Tiers.** Violet is the top 100, Gold the top 1,000, Silver the top 5,000, Bronze everyone else with a rank.
+- **Cards.** There are 60, defined in `lib/cards.ts`. Code decides every unlock from chain data and stores the transaction that earned it. Cards are kept once earned. Cards for a balance or rank have no transaction, so they carry the date they were first seen.
+- **The model's job.** It writes each card's line, reviews wallets, explains transactions, compares wallets, recaps the week and answers questions. It never supplies a figure: card lines containing digits are refused, and any number in an answer that is not in the wallet's data is flagged to the reader.
+- **Activity.** A bridge trip is a departure on one chain and a delivery on the other. The app joins the two into one event, so bridging does not look like selling.
+- **Volume** on a card is the LCAI and ETH the wallet has moved, at prices when the card was unlocked. A `+` means the wallet has more history than the app reads.
+- **Privacy.** Wallet names, groups and your watchlist stay in your browser. The server sees only addresses.
+
+## Where things are
+
+| Path | What it does |
+| --- | --- |
+| `lib/contracts.ts` | Known contracts and the public Project wallets |
+| `lib/chain.ts` | RPC, explorer and price reads |
+| `lib/week.ts` | The week's big moves, trading and bridge totals, the recap and the Discord post |
+| `lib/supply.ts` | Circulating supply estimate. Wallets it takes off are listed in `NOT_CIRCULATING` in `lib/contracts.ts` |
+| `lib/ethlogs.ts` | Ethereum holder balances from Transfer logs |
+| `lib/facts.ts` | Raw transactions to events to facts about a wallet |
+| `lib/cards.ts` | The 60 cards and their rules |
+| `lib/rank.ts` | Holder snapshot and ranks |
+| `lib/ai.ts` | Lightchain calls, budget and checks on the output |
+| `public/art/cards` | Drop in `<card id>.webp` to give a card its own picture. See `docs/CARD-ART.md` |
+
+`npm test` runs the tests. `npm run typecheck` checks types.
+
+## Known limits
+
+- The app reads the newest 2,000 rows of each list per wallet (`HISTORY_LIMIT`). Beyond that, age, holding and pioneer cards stay locked instead of guessing.
+- On Lightchain, the weekly list covers transfers in or out of the 200 largest wallets that hold at least 500,000 LCAI. On Ethereum it covers every transfer.
+- Balances cover ETH and LCAI. Other tokens are not valued.
+- Per-visitor limits trust the proxy's IP header. Behind anything other than Cloudflare, check `lib/http.ts`. The daily job budget applies either way.
+
+## Maintaining it
+
+Maintained by Llihkor ([rokhill](https://github.com/rokhill)). See [CONTRIBUTING.md](CONTRIBUTING.md) to help out and [docs/HANDOFF.md](docs/HANDOFF.md) to run or take over the project.
+
+## License
+
+MIT
+
