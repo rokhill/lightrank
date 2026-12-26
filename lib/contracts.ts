@@ -1,4 +1,5 @@
 import { toFunctionSelector } from "viem";
+import { SETS } from "../sets";
 import type { Chain } from "./types";
 
 const a = (s: string) => s.toLowerCase();
@@ -63,7 +64,7 @@ export const PROJECT_WALLETS: { address: string; name: string }[] = [
 export function labelFor(address: string | null): string | null {
   if (!address) return null;
   const k = a(address);
-  return [...PROJECT_WALLETS, ...LAUNCH_COINS].find((w) => a(w.address) === k)?.name ?? KNOWN.eth[k]?.name ?? KNOWN.lcai[k]?.name ?? null;
+  return [...PROJECT_WALLETS, ...LAUNCH_COINS].find((w) => a(w.address) === k)?.name ?? KNOWN.eth[k]?.name ?? KNOWN.lcai[k]?.name ?? SETS.find((s) => [...s.contracts, ...(s.wallets ?? [])].some((w) => a(w) === k))?.name ?? null;
 }
 
 /** Taken off the circulating supply estimate. Add a reserve, vesting or team wallet here once it is confirmed. */

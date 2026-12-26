@@ -13,7 +13,6 @@ import { Rank, TierPill } from "@/components/rank";
 import type { FeedItem, Rarity, WalletDetail } from "@/lib/types";
 
 const RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
-const LOCAL = ["The Foundry", "Lightchain Markets"];
 const ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
 export default function BinderPage() {
@@ -22,18 +21,19 @@ export default function BinderPage() {
   const { data: w, error, reload } = useApi<WalletDetail>(`/api/wallet/${address}`, 60_000);
   const { data: feed } = useApi<{ events: FeedItem[] }>(w ? `/api/activity?addresses=${address}` : null);
   const { mine } = useApp();
-  const [rarity, setRarity] = useState<Rarity | "all" | "local">("all");
+  const [rarity, setRarity] = useState<Rarity | "all">("all");
+  const [set, setSet] = useState("all");
   const [sort, setSort] = useState("new");
   const [open, setOpen] = useState<string | null>(null);
   const onChange = useCallback(() => { reload(); }, [reload]);
   const me = tracked.find((t) => t.address === address);
   const cards = useMemo(() => {
-    const list = (w?.cards ?? []).filter((c) => rarity === "all" || (rarity === "local" ? LOCAL.includes(c.family) : c.rarity === rarity));
+    const list = (w?.cards ?? []).filter((c) => (rarity === "all" || c.rarity === rarity) && (set === "all" || c.set === set));
     const by = { new: (a: typeof list[0], b: typeof list[0]) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0) || ORDER[b.rarity] - ORDER[a.rarity] || b.no - a.no, rare: (a: typeof list[0], b: typeof list[0]) => ORDER[b.rarity] - ORDER[a.rarity] || a.no - b.no, no: (a: typeof list[0], b: typeof list[0]) => a.no - b.no }[sort]!;
     // Locked cards closest to done come first.
     const near = (c: typeof list[0]) => (c.progress ? c.progress.have / c.progress.need : 0);
     return sort === "no" ? list.sort(by) : [...list.filter((c) => c.unlocked).sort(by), ...list.filter((c) => !c.unlocked).sort((a, b) => near(b) - near(a) || a.no - b.no)];
-  }, [w, rarity, sort]);
+  }, [w, rarity, sort, set]);
   const shown = w?.cards.find((c) => c.id === open);
   const newest = w?.newest?.id;
   return (
@@ -57,8 +57,8 @@ export default function BinderPage() {
       {w ? <p className="nudge"><Link className="textbtn" href={mine && mine.address !== address ? `/versus?a=${mine.address}&b=${address}` : `/versus?a=${address}`}>Compare with {mine && mine.address !== address ? "your wallet" : "another wallet"}</Link></p> : null}
       <div className="chips">
         <button className={`chip all ${rarity === "all" ? "on" : ""}`} onClick={() => setRarity("all")}>All</button>
-        {RARITIES.map((r) => { const l = w?.cards.filter((c) => c.rarity === r); return <button key={r} className={`chip r-${r} ${rarity === r ? "on" : ""}`} onClick={() => setRarity(r)}>{r}{l ? <small>{l.filter((c) => c.unlocked).length}/{l.length}</small> : null}</button>; })}
-        <button className={`chip r-local ${rarity === "local" ? "on" : ""}`} onClick={() => setRarity("local")}>Lightchain set{w ? <small>{w.cards.filter((c) => LOCAL.includes(c.family) && c.unlocked).length}/{w.cards.filter((c) => LOCAL.includes(c.family)).length}</small> : null}</button>
+        {RARITIES.map((r) => { const l = w?.cards.filter((c) => c.rarity === r && (set === "all" || c.set === set)); return <button key={r} className={`chip r-${r} ${rarity === r ? "on" : ""}`} onClick={() => setRarity(r)}>{r}{l ? <small>{l.filter((c) => c.unlocked).length}/{l.length}</small> : null}</button>; })}
+        {w ? <label className="sort sets"><span className="sr">Card set</span><select value={set} onChange={(e) => setSet(e.target.value)}><option value="all">Every set</option>{[...new Set(w.cards.map((c) => c.set))].map((n) => { const l = w.cards.filter((c) => c.set === n); return <option key={n} value={n}>{n} {l.filter((c) => c.unlocked).length}/{l.length}</option>; })}</select></label> : null}
       </div>
       {w?.isContract ? <p className="empty box">This address is a contract. It is tracked, but contracts do not collect cards. <Link href="/">Back to wallets</Link></p>
         : <div className="grid">{w ? cards.map((c) => <TradingCard key={c.id} card={c} total={w.totalCards} isNew={c.id === newest} onOpen={() => setOpen(c.id)} />) : !error ? Array.from({ length: 12 }, (_, i) => <span key={i} className="tc sk" />) : null}</div>}

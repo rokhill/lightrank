@@ -6,6 +6,10 @@ Pull requests from the community are welcome.
 
 Open [Suggest a card](https://github.com/rokhill/lightrank/issues/new?template=card.yml) and fill in the form. It works for one card or a whole new category. A maintainer checks that the rule can be read from the chain, then adds it for everyone. Wallets that already did it unlock the card the next time they are read.
 
+## Add your dApp
+
+Built something on Lightchain? Give it its own set of cards with one small file. See [docs/ADD-YOUR-DAPP.md](docs/ADD-YOUR-DAPP.md).
+
 ## Change the code
 
 1. Fork the repository and make a branch.

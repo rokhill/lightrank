@@ -1,19 +1,22 @@
 import type { Facts, Mark } from "./facts";
+import { SETS } from "../sets";
 import type { ForgeFacts } from "./forge";
+import type { SetFacts } from "./sets";
 import type { Balances, Kind, Rarity } from "./types";
 
-export interface CardInput { facts: Facts; balances: Balances; rank: number | null; now: number; forge: ForgeFacts }
+export interface CardInput { facts: Facts; balances: Balances; rank: number | null; now: number; forge: ForgeFacts; sets: SetFacts }
 /** `at: null` means the condition holds now but has no on-chain date, so the unlock is dated when we saw it. */
 export interface Hit { at: number | null; mark: Mark | null }
 
 export interface CardDef {
-  id: string; no: number; family: string; title: string; rarity: Rarity; scene: string; unlock: string; voice: string;
+  id: string; no: number; set: string; family: string; title: string; rarity: Rarity; scene: string; unlock: string; voice: string;
   test: (i: CardInput) => Hit | null;
   progress: (i: CardInput) => { have: number; need: number } | null;
 }
 
 type Level = [title: string, rarity: Rarity, need: number, unlock: string];
 interface Family {
+  set?: string;
   key: string; name: string; scene: string; voice: string; levels: Level[];
   hit: (i: CardInput, need: number) => Hit | null;
   have?: (i: CardInput) => number;
@@ -133,8 +136,14 @@ const FAMILIES: Family[] = [
     levels: [["Keeper of the Glow", "rare", 1, "Put LCAI into a Lightchain pool"], ["The Deep End", "epic", 100_000, "Put 100,000 LCAI in all into Lightchain pools"]] },
 ];
 
-export const CARDS: CardDef[] = FAMILIES.flatMap((f) => f.levels.map(([title, rarity, need, unlock], n): Omit<CardDef, "no"> => ({
-  id: `${f.key}-${n + 1}`, family: f.name, title, rarity, scene: f.scene, unlock, voice: f.voice,
+const LOCAL = new Set(["The Foundry", "Lightchain Markets"]);
+/** Each dApp's cards come from its own file in sets/. They follow everything above, so card numbers stay put. */
+const DAPPS: Family[] = SETS.flatMap((s) => s.cards.map((c): Family => {
+  const tally = (i: CardInput) => i.sets[`${s.key}:${c.metric}`] ?? [];
+  return { set: s.name, key: `${s.key}-${c.key}`, name: s.name, scene: c.scene, voice: c.voice, levels: c.levels, hit: (i, x) => on(tally(i).find((t) => t.total >= x)?.mark), have: (i) => Math.floor(tally(i).at(-1)?.total ?? 0) };
+}));
+export const CARDS: CardDef[] = [...FAMILIES, ...DAPPS].flatMap((f) => f.levels.map(([title, rarity, need, unlock], n): Omit<CardDef, "no"> => ({
+  id: `${f.key}-${n + 1}`, set: f.set ?? (LOCAL.has(f.name) ? "Lightchain" : "Core"), family: f.name, title, rarity, scene: f.scene, unlock, voice: f.voice,
   test: (i) => f.hit(i, need),
   progress: (i) => (f.have ? { have: Math.min(f.have(i), need), need } : null),
 }))).map((c, i) => ({ ...c, no: i + 1 }));

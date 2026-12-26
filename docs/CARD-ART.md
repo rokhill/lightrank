@@ -1,6 +1,6 @@
 # Card art
 
-The app ships with eight scenes shared by all 85 cards. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. It is shown exactly as drawn.
+The app ships with eight scenes shared by all 113 cards. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. It is shown exactly as drawn.
 
 **Size:** square, 1024 x 1024. Keep the subject near the middle, because each frame crops the edges a little.
 
@@ -97,3 +97,31 @@ The app ships with eight scenes shared by all 85 cards. To give a card its own p
 | 83 | flow-4 | Supernova | legendary | Trade 10 million LCAI in all on Lightchain exchanges |
 | 84 | glow-1 | Keeper of the Glow | rare | Put LCAI into a Lightchain pool |
 | 85 | glow-2 | The Deep End | epic | Put 100,000 LCAI in all into Lightchain pools |
+| 86 | lm-bet-1 | First Call | common | Make a prediction on LightMarket |
+| 87 | lm-bet-2 | Regular | rare | Make 10 predictions on LightMarket |
+| 88 | lm-bet-3 | Always at the Table | epic | Make 50 predictions on LightMarket |
+| 89 | lm-win-1 | Called It | common | Get a LightMarket prediction right |
+| 90 | lm-win-2 | Sharp Eye | rare | Get 5 LightMarket predictions right |
+| 91 | lm-win-3 | The Oracle | legendary | Get 25 LightMarket predictions right |
+| 92 | lm-hot-1 | Hot Hand | epic | Get 5 LightMarket predictions right in a row |
+| 93 | lm-upset-1 | Against the Crowd | epic | Win a LightMarket prediction when most of the money was on the other side |
+| 94 | lm-wrong-1 | Beautifully Wrong | common | Get a LightMarket prediction wrong |
+| 95 | lm-ask-1 | Question Master | rare | Create a market on LightMarket |
+| 96 | lm-ask-2 | House of Questions | epic | Create 10 markets on LightMarket |
+| 97 | lm-pay-1 | Payday | rare | Collect 100 LCAI in LightMarket winnings |
+| 98 | lm-pay-2 | Jackpot | legendary | Collect 1,000 LCAI in LightMarket winnings |
+| 99 | lt-cook-1 | Home Cook | common | Share a recipe on LightTable |
+| 100 | lt-cook-2 | Head Chef | rare | Share 5 recipes on LightTable |
+| 101 | lt-cook-3 | Full Cookbook | epic | Share 20 recipes on LightTable |
+| 102 | lt-taste-1 | Good Taste | common | Upvote someone's recipe on LightTable |
+| 103 | lt-taste-2 | Food Critic | rare | Upvote 10 recipes on LightTable |
+| 104 | lt-love-1 | Crowd Pleaser | rare | Get 5 upvotes on your LightTable recipes |
+| 105 | lt-love-2 | Talk of the Town | epic | Get 25 upvotes on your LightTable recipes |
+| 106 | lt-dish-1 | Signature Dish | legendary | Get 10 upvotes on a single LightTable recipe |
+| 107 | lt-tip-1 | Compliments to the Chef | rare | Tip a cook on LightTable |
+| 108 | lt-jar-1 | Tip Jar | rare | Get a tip on a LightTable recipe |
+| 109 | ls-land-1 | Touchdown | common | Start an expedition in LightSurvivor |
+| 110 | ls-land-2 | Veteran | rare | Start 5 expeditions in LightSurvivor |
+| 111 | ls-land-3 | Hard to Kill | epic | Start 25 expeditions in LightSurvivor |
+| 112 | ls-crew-1 | Squad Leader | rare | Bring a guest on a LightSurvivor expedition |
+| 113 | ls-full-1 | No One Left Behind | epic | Bring 5 guests on one LightSurvivor expedition |

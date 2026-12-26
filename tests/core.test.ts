@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { cardLine, clean, strayNumbers } from "../lib/ai";
 import { CARDS, type CardInput } from "../lib/cards";
 import { NO_FORGE } from "../lib/forge";
+import { lightsurvivor } from "../sets/lightsurvivor";
 import { BRIDGE_ETH, BRIDGE_LCAI, JOB_REGISTRY, LCAI_TOKEN, LCAI_ZAP } from "../lib/contracts";
 import { buildEvents, buildFacts, type RawHistory } from "../lib/facts";
 
@@ -13,7 +14,7 @@ const tx = (ts: number, to: string, value = 0, input = "0x", from = ME, hash = `
 const tok = (ts: number, from: string, to: string, v: number, hash = `0x${(++k).toString(16).padStart(64, "0")}`, contractAddress = LCAI_TOKEN) => ({ hash, timeStamp: String(ts), from, to, value: e18(v), contractAddress });
 const raw = (p: { et?: any[]; ek?: any[]; lt?: any[]; li?: any[] }): RawHistory => ({ eth: { txs: p.et ?? [], tokens: p.ek ?? [] }, lcai: { txs: p.lt ?? [], internals: p.li ?? [] } });
 const facts = (r: RawHistory, now: number, o: Partial<{ sentCount: number; holding: boolean; complete: boolean }> = {}) => { const ev = buildEvents(ME, r); return buildFacts(ev, { sentCount: ev.filter((e) => e.sent).length, holding: true, complete: true, now, ...o }); };
-const input = (f: ReturnType<typeof facts>, now: number, x: Partial<CardInput> = {}): CardInput => ({ facts: f, now, rank: null, balances: { ethNative: 0, lcaiOnEth: 0, lcaiNative: 0, lcaiTotal: 0, usd: 0 }, forge: NO_FORGE, ...x });
+const input = (f: ReturnType<typeof facts>, now: number, x: Partial<CardInput> = {}): CardInput => ({ facts: f, now, rank: null, balances: { ethNative: 0, lcaiOnEth: 0, lcaiNative: 0, lcaiTotal: 0, usd: 0 }, forge: NO_FORGE, sets: {}, ...x });
 const got = (i: CardInput) => CARDS.filter((c) => c.test(i)).map((c) => c.id);
 
 test("a bridge trip to Lightchain is one event, and the LCAI is not counted as sold", () => {
@@ -72,8 +73,8 @@ test("rank and stack cards follow their thresholds", () => {
   assert.deepEqual(got(input(f, T0, { rank: 412, balances: b })).sort(), ["rank-1", "rank-2", "rank-3", "stack-1", "stack-2", "stack-3", "worlds-2"]);
 });
 test("an empty wallet earns nothing", () => assert.deepEqual(got(input(facts(raw({}), T0, { holding: false }), T0)), []));
-test("there are 85 cards with unique ids and titles", () => {
-  assert.equal(CARDS.length, 85); assert.equal(new Set(CARDS.map((c) => c.id)).size, 85); assert.equal(new Set(CARDS.map((c) => c.title)).size, 85);
+test("there are 113 cards with unique ids and titles", () => {
+  assert.equal(CARDS.length, 113); assert.equal(new Set(CARDS.map((c) => c.id)).size, 113); assert.equal(new Set(CARDS.map((c) => c.title)).size, 113);
 });
 test("card lines with figures or links are refused", () => {
   assert.equal(cardLine("<think>hmm 42</think>\"A quiet climber who never looks down.\""), "A quiet climber who never looks down.");
@@ -121,4 +122,25 @@ test("trading and pool cards add up LCAI on Lightchain only", () => {
 test("launchpad events match the codes the live contract emits", async () => {
   const { toEventSelector } = await import("viem"), { ABI } = await import("../lib/forge"), codes = ABI.map((e) => toEventSelector(e));
   for (const seen of ["0xb9f4964df4e4fde345845d3598e846e4cf7f488517f3515a1bdd55652697c16b", "0x2c76e7a47fd53e2854856ac3f0a5f3ee40d15cfaa82266357ea9779c486ab9c3", "0x87ece6ae87f63ef38f596f64744e430b4ff9f0ef3c45a93b5e82ae668cbf2181"]) assert.ok(codes.includes(seen as `0x${string}`), seen);
+});
+
+test("LightMarket judges wins, streaks and upsets from bets and results", async () => {
+  const { lightmarket } = await import("../sets/lightmarket"), rows: Record<string, unknown>[] = [];
+  const row = (act: string, wallet: string | null, ref: string, ts: number, lcai = 0, note = "") => rows.push({ act, wallet, ref, ts, lcai, note, hash: `${act}${ref}${wallet}` });
+  for (let m = 1; m <= 6; m++) { row("create", "z", `${m}`, m, 0, "yes-no"); row("bet", "me", `${m}`, 10 + m, 5, "yes"); row("bet", "you", `${m}`, 10 + m, m === 2 ? 50 : 1, "no"); row("resolve", null, `${m}`, 20 + m, 0, m === 6 ? "no" : "yes"); }
+  row("bet", "me", "7", 30, 5, "no"); // Never settled, and not a yes-or-no market.
+  const pick = (act: string, w?: string) => rows.filter((r) => r.act === act && (!w || r.wallet === w)) as never;
+  const m = lightmarket.metrics({ me: "me", mine: (a) => pick(a, "me"), all: (a) => pick(a), transactions: [] }), last = (k: string) => m[k].at(-1)?.total ?? 0;
+  assert.deepEqual([last("bets"), last("wins"), last("losses"), last("streak"), last("upsets")], [7, 5, 1, 5, 1]);
+});
+test("LightTable ignores votes and tips on your own recipes", async () => {
+  const { lighttable } = await import("../sets/lighttable");
+  const rows = [["recipe", "me", "1", ""], ["vote", "me", "1", ""], ["vote", "a", "1", ""], ["vote", "b", "1", ""], ["tipped", "me", "1", "me"], ["tipped", "me", "1", "a"]].map(([act, wallet, ref, note], ts) => ({ act, wallet, ref, note, ts, hash: `${ts}`, lcai: 1 }));
+  const m = lighttable.metrics({ me: "me", mine: (a) => rows.filter((r) => r.act === a && r.wallet === "me"), all: (a) => rows.filter((r) => r.act === a), transactions: [] });
+  assert.deepEqual([m.recipes.length, m.votes.length, m.loved.length, m.dish.at(-1)!.total, m.tipped.length], [1, 0, 2, 2, 1]);
+});
+test("LightSurvivor counts entries and not top-ups", () => {
+  const BOT = "0xc780639AA99cA26F6784Af9f12080ea01f62968C", r = raw({ lt: [tx(T0, BOT, 1), tx(T0 + 1, BOT, 6), tx(T0 + 2, BOT, 50), tx(T0 + 3, BOT, 1.5), tx(T0 + 4, YOU, 1)] });
+  const m = lightsurvivor.metrics({ me: ME, mine: () => [], all: () => [], transactions: buildEvents(ME, r) });
+  assert.deepEqual([m.games.length, m.crews.length, m.full.length], [2, 1, 1]);
 });

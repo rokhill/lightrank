@@ -69,6 +69,8 @@ export interface WalletCard {
   no: number;
   title: string;
   family: string;
+  /** Core, or the dApp the card belongs to. */
+  set: string;
   rarity: Rarity;
   art: string;
   /** The card has its own picture, so it is shown exactly as drawn. */

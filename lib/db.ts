@@ -41,6 +41,10 @@ CREATE TABLE IF NOT EXISTS forge_events (
 );
 CREATE INDEX IF NOT EXISTS forge_wallet ON forge_events(wallet, ts);
 CREATE INDEX IF NOT EXISTS forge_token ON forge_events(token, kind, ts);
+CREATE TABLE IF NOT EXISTS set_acts (
+  setkey TEXT, contract TEXT, hash TEXT, idx INTEGER, n INTEGER, ts INTEGER, act TEXT, wallet TEXT, ref TEXT, lcai REAL, note TEXT, PRIMARY KEY (setkey, hash, idx, n)
+);
+CREATE INDEX IF NOT EXISTS set_wallet ON set_acts(setkey, act, wallet, ts);
 CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, at INTEGER, text TEXT NOT NULL, proof TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS ai_calls (

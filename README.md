@@ -40,7 +40,7 @@ To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
 
 - **Rank.** An address belongs to the same owner on both chains, so its LCAI token balance on Ethereum and its native LCAI on Lightchain are added together. The app builds the holder list every six hours: Lightchain from Lightscan, Ethereum from the LCAI token's Transfer logs (starting from the saved balances in `seed/`, then only new blocks), then places live balances against that count. Contracts are left out. So is the bridge vault, because counting it would count bridged LCAI twice. LCAI that is staked or sitting in a pool belongs to a contract, so it does not count toward a wallet's rank. Exchange wallets that are not contracts do appear.
 - **Tiers.** Violet is the top 100, Gold the top 1,000, Silver the top 5,000, Bronze everyone else with a rank.
-- **Cards.** There are 85, defined in `lib/cards.ts`, including a set for launching and trading coins on Lightchain. Code decides every unlock from chain data and stores the transaction that earned it. Cards are kept once earned. Cards for a balance or rank have no transaction, so they carry the date they were first seen.
+- **Cards.** There are 113, defined in `lib/cards.ts`, including sets for launching and trading coins on Lightchain and for LightMarket, LightTable and LightSurvivor. Any dApp can add its own set. See [docs/ADD-YOUR-DAPP.md](docs/ADD-YOUR-DAPP.md). Code decides every unlock from chain data and stores the transaction that earned it. Cards are kept once earned. Cards for a balance or rank have no transaction, so they carry the date they were first seen.
 - **The model's job.** It writes each card's line, reviews wallets, explains transactions, compares wallets, recaps the week and answers questions. It never supplies a figure: card lines containing digits are refused, and any number in an answer that is not in the wallet's data is flagged to the reader.
 - **Activity.** A bridge trip is a departure on one chain and a delivery on the other. The app joins the two into one event, so bridging does not look like selling.
 - **Volume** on a card is the LCAI and ETH the wallet has moved, at prices when the card was unlocked. A `+` means the wallet has more history than the app reads.
@@ -56,8 +56,9 @@ To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
 | `lib/supply.ts` | Circulating supply estimate. Wallets it takes off are listed in `NOT_CIRCULATING` in `lib/contracts.ts` |
 | `lib/ethlogs.ts` | Ethereum holder balances from Transfer logs |
 | `lib/forge.ts` | Every coin launched, traded and graduated on the launchpad, from its event logs |
+| `sets/` | One file for each dApp with its own cards. Read by `lib/sets.ts` |
 | `lib/facts.ts` | Raw transactions to events to facts about a wallet |
-| `lib/cards.ts` | The 85 cards and their rules |
+| `lib/cards.ts` | The core and Lightchain cards and their rules |
 | `lib/rank.ts` | Holder snapshot and ranks |
 | `lib/ai.ts` | Lightchain calls, budget and checks on the output |
 | `public/art/cards` | Drop in `<card id>.webp` to give a card its own picture. See `docs/CARD-ART.md` |

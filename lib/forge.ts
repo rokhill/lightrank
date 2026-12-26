@@ -4,12 +4,11 @@
  * coin it backed went on to graduate.
  */
 import { decodeEventLog, parseAbi, toFunctionSelector } from "viem";
-import { config } from "./config";
 import { rpc, units } from "./chain";
 import { FORGES } from "./contracts";
 import { db } from "./db";
 import type { Mark } from "./facts";
-import { getJson } from "./net";
+import { readLogs, type ExplorerLog } from "./logs";
 import type { CoinNote, WalletEvent } from "./types";
 
 /** The current launchpad's launch event carries the fee wallet as well. The first launchpad's did not. */
@@ -19,23 +18,9 @@ export const ABI = parseAbi([
   "event Trade(address indexed token, address indexed trader, bool isBuy, uint256 lcaiAmount, uint256 tokenAmount, uint256 vLcai, uint256 vTok, uint256 tokensSold)",
   "event Graduation(address indexed token, address indexed pair, uint256 lcaiToPool, uint256 tokensToPool, uint256 liquidityBurned)",
 ]);
-interface ExplorerLog { topics: (string | null)[]; data: string; blockNumber: string; timeStamp: string; transactionHash: string; logIndex: string }
 type Row = { hash: string; idx: number; ts: number; kind: "create" | "trade" | "graduate"; token: string; wallet: string | null; buy: number; lcai: number; symbol: string | null };
 
-const FULL = 1000, FRESH_MS = 5 * 60_000;
-/** The explorer returns at most 1,000 logs. A full answer may be cut short, so read it again in two halves. */
-async function readLogs(address: string, from: number, to: number): Promise<ExplorerLog[]> {
-  const q = new URLSearchParams({ module: "logs", action: "getLogs", address, fromBlock: String(from), toBlock: String(to) });
-  const r = await getJson<{ message?: string; result: ExplorerLog[] | string | null }>(`${config.lcaiExplorerApi.replace(/\/$/, "")}/api?${q}`, { timeout: 60_000 });
-  if (!Array.isArray(r.result)) {
-    if (/no .*found/i.test(r.message ?? "")) return [];
-    throw new Error(`Forge logs: ${r.message || "unexpected answer"}`);
-  }
-  if (r.result.length < FULL || from >= to) return r.result;
-  const mid = Math.floor((from + to) / 2);
-  return [...await readLogs(address, from, mid), ...await readLogs(address, mid + 1, to)];
-}
-
+const FRESH_MS = 5 * 60_000;
 /** Coin symbols are typed by strangers and shown on screen and to the model, so only letters, digits and emoji survive. */
 const plain = (s: string) => s.replace(/[^\p{L}\p{N}\p{Extended_Pictographic}]/gu, "").slice(0, 16) || "?";
 export function decodeForge(l: ExplorerLog): Row | null {
