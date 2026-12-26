@@ -2,6 +2,10 @@
 
 Your LCAI rank across Ethereum and Lightchain in one number, and a binder of trading cards your wallet earns by doing things on chain. An open model on the Lightchain network reviews any wallet on request, explains any transaction in plain words, calls wallet matchups and writes a weekly recap a community can post to Discord. Every answer keeps its on-chain job ID.
 
+![A card binder with 35 of 60 cards unlocked](docs/img/binder.webp)
+
+![This week in LCAI: Uniswap and bridge totals and the biggest moves](docs/img/week.webp)
+
 ## Run it
 
 You need Node 20.9 or newer.
