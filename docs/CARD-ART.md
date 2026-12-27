@@ -1,6 +1,6 @@
 # Card art
 
-The app ships with eight scenes shared by all 113 cards. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. It is shown exactly as drawn.
+The app ships with eight scenes used by any card without its own picture. To give a card its own picture, save it in `public/art/cards` under the file name below (`.webp`, `.png` or `.jpg`) and restart. A file named after the title, like `first-ballot.webp`, works too: run `npm run art` and it is renamed. It is shown exactly as drawn.
 
 **Size:** square, 1024 x 1024. Keep the subject near the middle, because each frame crops the edges a little.
 
@@ -125,3 +125,22 @@ The app ships with eight scenes shared by all 113 cards. To give a card its own 
 | 111 | ls-land-3 | Hard to Kill | epic | Start 25 expeditions in LightSurvivor |
 | 112 | ls-crew-1 | Squad Leader | rare | Bring a guest on a LightSurvivor expedition |
 | 113 | ls-full-1 | No One Left Behind | epic | Bring 5 guests on one LightSurvivor expedition |
+| 114 | dao-vote-1 | First Ballot | common | Vote on a DAO proposal |
+| 115 | dao-vote-2 | Regular Voter | rare | Vote on 5 DAO proposals |
+| 116 | dao-vote-3 | Pillar of the DAO | legendary | Vote on 50 DAO proposals, old DAO included |
+| 117 | dao-speak-1 | Speak Up | common | Delegate your DAO votes to yourself or someone else |
+| 118 | dao-why-1 | Show Your Reasons | rare | Give a written reason with a DAO vote |
+| 119 | dao-old-1 | Old Guard | rare | Vote in the first DAO, on Ethereum |
+| 120 | dao-trust-1 | Trusted Voice | epic | Have 5 wallets delegate their votes to you at once |
+| 121 | dao-row-1 | Never Missed | epic | Vote on 10 Lightchain proposals in a row |
+| 122 | dao-write-1 | On the Record | epic | Write a DAO proposal |
+| 123 | dao-both-1 | Two Republics | epic | Vote in both the old DAO and the new one |
+| 124 | dao-law-1 | Lawmaker | legendary | Write a Lightchain proposal that passes and is carried out |
+| 125 | bk-sale-1 | Presale Paperwork | rare | Buy LCAI in the presale |
+| 126 | bk-claim-1 | Claimed | common | Claim your presale bonus |
+| 127 | bk-slow-1 | The Long Game | rare | Choose vesting for your presale bonus |
+| 128 | bk-drip-1 | Drip by Drip | rare | Collect vested LCAI in 3 different months |
+| 129 | bk-drip-2 | Every Last Drop | epic | Collect vested LCAI in 10 different months |
+| 130 | bk-stake-1 | Under Lock and Key | common | Stake LCAI in the first staking contract |
+| 131 | bk-work-1 | Clocked In | epic | Register a Lightchain worker |
+| 132 | bk-scar-1 | Battle Scars | rare | Have your Lightchain worker slashed |

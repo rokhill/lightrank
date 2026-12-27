@@ -34,6 +34,8 @@ export interface WalletEvent {
   failed: boolean;
   /** The wallet signed this one itself. */
   sent: boolean;
+  /** Calls to the project's own contracts only: which function was used. */
+  method?: string;
   /** Bridge only: where it was going, and the matching transaction there once it lands. */
   toChain?: Chain;
   landedHash?: string;

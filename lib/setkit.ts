@@ -45,6 +45,9 @@ export interface DappSet {
   verify?: { contract: string; fn: string; act: string };
 }
 
+/** The first DAO's two ways to vote, as function codes. */
+export const VOTE = "0x56781388", VOTE_WITH_REASON = "0x7b3c71d3";
+
 export const events = (list: string[]) => parseAbi(list) as unknown as Abi;
 export const lower = (a: unknown) => String(a).toLowerCase();
 /** Whole coins from the contract's smallest unit. */
@@ -57,3 +60,7 @@ export const count = (rows: { ts: number; hash: string }[]): Tally => rows.map((
 export const sum = (rows: { ts: number; hash: string; lcai: number }[]): Tally => { let t = 0; return rows.map((r) => ({ total: (t += r.lcai), mark: markOf(r) })); };
 /** Counts different things, so doing the same one twice counts once. */
 export const distinct = <T extends { ts: number; hash: string; ref: string }>(rows: T[]): Tally => { const seen = new Set<string>(); return count(rows.filter((r) => !seen.has(r.ref) && !!seen.add(r.ref))); };
+/** The wallet's own successful calls to one contract. Needed on Ethereum, where a set does not read events. */
+export const calls = (c: SetContext, contract: string, ...methods: string[]) => c.transactions.filter((t) => t.sent && !t.failed && t.peer === contract.toLowerCase() && !!t.method && methods.includes(t.method)).map((t) => ({ ts: t.ts, chain: t.chain, hash: t.hash, method: t.method! })).sort((a, b) => a.ts - b.ts);
+/** 1, 2, 3 and so on for things that happened on either chain. */
+export const countMarks = (...lists: Mark[][]): Tally => lists.flat().sort((a, b) => a.ts - b.ts).map((m, i) => ({ total: i + 1, mark: { ts: m.ts, chain: m.chain, hash: m.hash } }));

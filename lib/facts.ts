@@ -1,4 +1,6 @@
 import { APPROVE, BRIDGE_ETH, BRIDGE_LCAI, KNOWN, LCAI_TOKEN, LCAI_ZAP, LIQUIDITY_SELECTORS, labelFor } from "./contracts";
+import { VOTE, VOTE_WITH_REASON } from "./setkit";
+import { projectEntry } from "./project";
 import type { RawTx } from "./chain";
 import type { Chain, Kind, WalletEvent } from "./types";
 
@@ -65,6 +67,7 @@ export function buildEvents(address: string, raw: RawHistory): WalletEvent[] {
         eth: failed || chain !== "eth" ? 0 : value,
         dir: failed ? "none" : lcaiNet > 0 ? "in" : lcaiNet < 0 || value > 0 ? "out" : "none",
         peer, peerLabel: labelFor(peer),
+        ...(projectEntry(to) && t.input && t.input !== "0x" ? { method: methodOf(low(t.input)) } : {}),
         ...(kind === "bridge" ? { toChain: (chain === "eth" ? "lcai" : "eth") as Chain } : {}),
       });
     }
@@ -85,6 +88,12 @@ export function buildEvents(address: string, raw: RawHistory): WalletEvent[] {
   return mergeBridges(out).sort((x, y) => y.ts - x.ts);
 }
 
+/** A vote cast "with a reason" that left the reason empty is stored as a plain vote. */
+function methodOf(input: string): string {
+  const m = input.slice(0, 10);
+  return m === VOTE_WITH_REASON && !/[1-9a-f]/.test(input.slice(10 + 64 * 3, 10 + 64 * 4)) ? VOTE : m;
+}
+
 function classify(chain: Chain, to: string, input: string, value: number, net: number, creation: boolean): Kind {
   if (creation) return "deploy";
   const selector = input.slice(0, 10);
@@ -98,7 +107,7 @@ function classify(chain: Chain, to: string, input: string, value: number, net: n
   if (chain === "eth" && to === LCAI_TOKEN && net < 0) return "send";
   if (input === "" || input === "0x") return value > 0 ? "send" : "call";
   // LCAI moving through an unfamiliar Ethereum contract is nearly always an aggregator trade.
-  if (chain === "eth" && net > 0) return "swap";
+  if (chain === "eth" && net > 0 && !projectEntry(to)) return "swap";
   return "call";
 }
 

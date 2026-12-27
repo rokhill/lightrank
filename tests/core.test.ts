@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { cardLine, clean, strayNumbers } from "../lib/ai";
 import { CARDS, type CardInput } from "../lib/cards";
 import { NO_FORGE } from "../lib/forge";
+import { backers } from "../sets/backers";
+import { dao } from "../sets/dao";
 import { lightsurvivor } from "../sets/lightsurvivor";
 import { BRIDGE_ETH, BRIDGE_LCAI, JOB_REGISTRY, LCAI_TOKEN, LCAI_ZAP } from "../lib/contracts";
 import { buildEvents, buildFacts, type RawHistory } from "../lib/facts";
@@ -73,8 +75,8 @@ test("rank and stack cards follow their thresholds", () => {
   assert.deepEqual(got(input(f, T0, { rank: 412, balances: b })).sort(), ["rank-1", "rank-2", "rank-3", "stack-1", "stack-2", "stack-3", "worlds-2"]);
 });
 test("an empty wallet earns nothing", () => assert.deepEqual(got(input(facts(raw({}), T0, { holding: false }), T0)), []));
-test("there are 113 cards with unique ids and titles", () => {
-  assert.equal(CARDS.length, 113); assert.equal(new Set(CARDS.map((c) => c.id)).size, 113); assert.equal(new Set(CARDS.map((c) => c.title)).size, 113);
+test("there are 132 cards with unique ids and titles", () => {
+  assert.equal(CARDS.length, 132); assert.equal(new Set(CARDS.map((c) => c.id)).size, 132); assert.equal(new Set(CARDS.map((c) => c.title)).size, 132);
 });
 test("card lines with figures or links are refused", () => {
   assert.equal(cardLine("<think>hmm 42</think>\"A quiet climber who never looks down.\""), "A quiet climber who never looks down.");
@@ -150,4 +152,23 @@ test("project wallets are valid, listed once and never ranked", async () => {
   assert.equal(new Set(PROJECT.map((p) => p.address.toLowerCase())).size, PROJECT.length); assert.equal(PROJECT_WALLETS.length, 9);
   for (const p of PROJECT) { assert.ok(isAddress(p.address, { strict: false }), p.name); assert.ok(NOT_RANKED.has(p.address.toLowerCase())); assert.equal(labelFor(p.address), p.name); }
   for (const [, c, , want] of OWNERSHIP) { assert.ok(projectEntry(c)); if (typeof want === "string") assert.ok(projectEntry(want)); }
+});
+
+const OLD_GOV = "0x6dfa413B5900a1a7947BC75E68AbBA093cB2492d", CLAIMS = "0x23aa6134a556eBcc7d1Bf1556BDfc7AD5EAba5E0";
+const word = (n: number) => n.toString(16).padStart(64, "0");
+const act = (a: string, wallet: string | null, ref = "", note = "", ts = T0) => ({ act: a, wallet, ref, note, lcai: 0, ts, hash: `0x${(++k).toString(16)}` });
+const ctx = (all: ReturnType<typeof act>[], ev = buildEvents(ME, raw({}))) => ({ me: ME, all: (a: string) => all.filter((x) => x.act === a), mine: (a: string) => all.filter((x) => x.act === a && x.wallet === ME), transactions: ev });
+const high = (t: { total: number }[]) => t.at(-1)?.total ?? 0;
+test("DAO cards count votes on both chains, streaks and trust", () => {
+  const ev = buildEvents(ME, raw({ et: [tx(T0, OLD_GOV, 0, "0x56781388" + word(1) + word(0)), tx(T0 + 1, OLD_GOV, 0, "0x7b3c71d3" + word(2) + word(1) + word(96) + word(0)), tx(T0 + 2, OLD_GOV, 0, "0x7b3c71d3" + word(3) + word(1) + word(96) + word(4)), { ...tx(T0 + 3, OLD_GOV, 0, "0x56781388" + word(4) + word(0)), isError: "1" }] }));
+  const p = [1, 2, 3, 4, 5].map((n) => act("proposal", n === 5 ? ME : YOU, `p${n}`)), v = ["p1", "p2", "p4"].map((r) => act("vote", ME, r, "", T0 + 99));
+  const m = dao.metrics(ctx([...p, act("canceled", null, "p3"), act("carried out", null, "p5"), ...v, act("delegate", YOU, "", ME), act("delegate", ME, "", ME), act("delegate", YOU, "", YOU)], ev));
+  assert.deepEqual([high(m.votes), high(m.old), high(m.reasons), high(m.row), high(m.trusted), high(m.delegated), high(m.passed), high(m.both)], [6, 3, 1, 3, 1, 1, 1, 1]);
+});
+test("vesting is counted by month, and a claim is not a trade", () => {
+  const h = "0x" + "9".repeat(64), D = 86400;
+  const ev = buildEvents(ME, raw({ et: [{ ...tx(T0, CLAIMS, 0, "0x2e09eb67"), hash: h }, tx(T0 + D, CLAIMS, 0, "0xd01c44cd"), tx(T0 + 2 * D, CLAIMS, 0, "0xd01c44cd"), tx(T0 + 40 * D, CLAIMS, 0, "0xd01c44cd")], ek: [tok(T0, CLAIMS, ME, 50, h)] }));
+  assert.ok(ev.every((e) => e.kind === "call"));
+  const m = backers.metrics(ctx([act("worker", ME)], ev));
+  assert.deepEqual([high(m.claimed), high(m.slow), high(m.months), high(m.worker), high(m.slashed)], [1, 1, 2, 1, 0]);
 });

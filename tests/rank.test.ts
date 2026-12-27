@@ -30,7 +30,7 @@ test("snapshot, combined ranks, cards and AI text, end to end", { timeout: 180_0
   const w = await getDetail(DEMO[0].address);
   const row = rankPage(1, 6000).rows.find((r) => r.address === DEMO[0].address)!;
   assert.equal(w.rank.rank, row.rank); assert.ok(row.eth > 0 && row.lcai > 0, "both chains count");
-  assert.ok(w.unlocked > 20 && w.unlocked < 113);
+  assert.ok(w.unlocked > 20 && w.unlocked < 132);
   await new Promise((r) => setTimeout(r, 1500));
   const again = await getDetail(DEMO[0].address), written = again.cards.filter((c) => c.flavor);
   assert.equal(written.length, 2); assert.match(written[0].proof!.jobId, /^demo-/);

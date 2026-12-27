@@ -1,9 +1,9 @@
 /** Reads every dApp set's events from Lightchain and works out what each wallet has done. */
-import { decodeEventLog, toEventSelector, toFunctionSelector, type AbiEvent } from "viem";
+import { decodeEventLog, toEventSelector, toFunctionSelector, type Abi, type AbiEvent } from "viem";
 import { SETS } from "../sets";
 import { rpc } from "./chain";
 import { db } from "./db";
-import { readLogs } from "./logs";
+import { readLogs, type ExplorerLog } from "./logs";
 import type { Act, DappSet, StoredAct, Tally } from "./setkit";
 import type { WalletEvent } from "./types";
 
@@ -15,6 +15,15 @@ const kvGet = (k: string) => (db().prepare("SELECT v FROM kv WHERE k=?").get(k) 
 /** Changing a set's event list changes this, so its history is read again from the start. */
 const cursorOf = (s: DappSet, contract: string) => `set:${s.key}:${contract.toLowerCase()}:${(s.events as AbiEvent[]).map((e) => toEventSelector(e).slice(2, 8)).join("")}`;
 
+/** Tries each matching line, so a set may list an event twice when it is not known which fields are indexed. */
+function decode(events: Abi, l: ExplorerLog): { eventName?: string; args?: unknown } | null {
+  const topics = l.topics.filter((t): t is string => !!t) as [`0x${string}`, ...`0x${string}`[]];
+  for (const line of (events as AbiEvent[]).filter((e) => toEventSelector(e) === topics[0])) {
+    try { return decodeEventLog({ abi: [line] as Abi, topics, data: l.data as `0x${string}` }) as { eventName?: string; args?: unknown }; } catch { /* Try the next line. */ }
+  }
+  return null;
+}
+
 async function syncSet(s: DappSet, head: number) {
   for (const contract of s.contracts) {
     const key = cursorOf(s, contract), from = Number(kvGet(key) ?? -1) + 1;
@@ -22,7 +31,9 @@ async function syncSet(s: DappSet, head: number) {
     const logs = await readLogs(contract, from, head), rows: { a: Act; n: number; hash: string; ts: number; idx: number }[] = [];
     for (const l of logs) {
       let e: { eventName?: string; args?: unknown };
-      try { e = decodeEventLog({ abi: s.events, topics: l.topics.filter((t): t is string => !!t) as [`0x${string}`, ...`0x${string}`[]], data: l.data as `0x${string}` }); } catch { continue; } // Not an event this set uses.
+      const hit = decode(s.events, l);
+      if (!hit) continue; // Not an event this set uses.
+      e = hit;
       const got = s.read(e.eventName!, (e.args ?? {}) as Record<string, unknown>);
       (Array.isArray(got) ? got : got ? [got] : []).forEach((a, n) => rows.push({ a, n, hash: l.transactionHash.toLowerCase(), ts: Number(l.timeStamp), idx: Number(l.logIndex) }));
     }
