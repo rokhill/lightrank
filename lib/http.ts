@@ -12,10 +12,10 @@ export function failed(e: unknown) {
 export const addressList = (req: Request, max = 40) =>
   [...new Set((new URL(req.url).searchParams.get("addresses") ?? "").split(",").map(parseAddress).filter((a): a is string => !!a))].slice(0, max);
 
-/** Per-visitor brake on anything that spends AI credit. The daily budget in lib/ai.ts is the hard stop. */
+/** Per-visitor hourly brake on AI calls and on card ideas, counted apart. The daily budget in lib/ai.ts is the hard stop for AI. */
 const hits = new Map<string, number[]>();
-export function tooMany(req: Request, perHour = 20): boolean {
-  const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+export function tooMany(req: Request, perHour = 20, what = "ai"): boolean {
+  const ip = what + ":" + (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local");
   const now = Date.now();
   const mine = (hits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
   if (mine.length >= perHour) return true;

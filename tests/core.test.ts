@@ -144,3 +144,10 @@ test("LightSurvivor counts entries and not top-ups", () => {
   const m = lightsurvivor.metrics({ me: ME, mine: () => [], all: () => [], transactions: buildEvents(ME, r) });
   assert.deepEqual([m.games.length, m.crews.length, m.full.length], [2, 1, 1]);
 });
+
+test("project wallets are valid, listed once and never ranked", async () => {
+  const { PROJECT, OWNERSHIP, projectEntry } = await import("../lib/project"), { NOT_RANKED, labelFor, PROJECT_WALLETS } = await import("../lib/contracts"), { isAddress } = await import("viem");
+  assert.equal(new Set(PROJECT.map((p) => p.address.toLowerCase())).size, PROJECT.length); assert.equal(PROJECT_WALLETS.length, 9);
+  for (const p of PROJECT) { assert.ok(isAddress(p.address, { strict: false }), p.name); assert.ok(NOT_RANKED.has(p.address.toLowerCase())); assert.equal(labelFor(p.address), p.name); }
+  for (const [, c, , want] of OWNERSHIP) { assert.ok(projectEntry(c)); if (typeof want === "string") assert.ok(projectEntry(want)); }
+});

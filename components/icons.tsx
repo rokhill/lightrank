@@ -26,7 +26,7 @@ export function ChainIcon({ chain, size = 38 }: { chain: Chain; size?: number })
   return chain === "eth" ? (
     <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="Ethereum"><circle cx="20" cy="20" r="20" fill="#5747e6" /><path d="m20 6-8.500 14.200L20 25z" fill="#c9cdfb" /><path d="m20 6 8.500 14.200L20 25z" fill="#fff" /><path d="M11.500 22.300 20 34v-6.700z" fill="#c9cdfb" /><path d="M28.500 22.300 20 34v-6.700z" fill="#fff" /></svg>
   ) : (
-    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="Lightchain"><path d="M20 2.500 35 11v18L20 37.500 5 29V11z" fill="#081a33" stroke="#1fd8f4" strokeWidth="3.600" strokeLinejoin="round" /><path d="M22.500 10 13 22h6l-2 8.500L27 18h-6z" fill="#fff" /></svg>
+    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="Lightchain"><circle cx="20" cy="20" r="20" fill="#fff" /><image href="/brand/lightchain.svg" x="4" y="4" width="32" height="32" /></svg>
   );
 }
 export const Chains = ({ chains, size = 38 }: { chains: Chain[]; size?: number }) => (

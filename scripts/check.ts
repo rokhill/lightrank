@@ -21,6 +21,20 @@ await step("Contracts exist", async () => {
     must((await rpc(c, "eth_getCode", [a, "latest"])).length > 2, `${n} has no code at ${a}`);
   return "token, both bridge sides and the AI job registry";
 });
+await step("Project wallets", async () => {
+  const { OWNERSHIP, PROJECT, projectEntry } = await import("../lib/project"), { isAddress, toFunctionSelector } = await import("viem");
+  for (const p of PROJECT) must(isAddress(p.address, { strict: false }), `${p.name} has a mistyped address`);
+  const wrong = (await Promise.all(OWNERSHIP.map(async ([chain, contract, fn, want]) => {
+    const name = `${projectEntry(contract)!.name} ${fn}`;
+    try {
+      const raw = await rpc(chain, "eth_call", [{ to: contract, data: toFunctionSelector(fn) }, "latest"]);
+      const got = typeof want === "number" ? Number(raw) : "0x" + raw.slice(-40);
+      return got === (typeof want === "number" ? want : want.toLowerCase()) ? null : `${name} says ${got}, not ${want}`;
+    } catch (e) { return `${name}: ${e instanceof Error ? e.message : e}`; }
+  }))).filter(Boolean);
+  must(!wrong.length, `${wrong.length} of ${OWNERSHIP.length} ownership links did not match:\n        ${wrong.join("\n        ")}`);
+  return `${PROJECT.length} listed, and all ${OWNERSHIP.length} ownership links match what the contracts say`;
+});
 await step("Balances", async () => { const l = await readLive(probe); return `${probe} has ${l.lcaiNative.toFixed(2)} LCAI on Lightchain and ${l.lcaiOnEth.toFixed(2)} on Ethereum`; });
 await step("Prices", async () => { const p = await getPrice(); must(!!p, "no price came back"); return `LCAI $${p!.lcai}, ETH $${p!.eth}`; });
 await step("Lightchain holder list", async () => {

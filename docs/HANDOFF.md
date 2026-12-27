@@ -14,7 +14,7 @@
 
 `npm run check` tests all of them and says which one is wrong.
 
-There is no smart contract, no wallet key and no user account. The only secrets are `LIGHTCHAIN_API_KEY` and the optional `DISCORD_WEBHOOK_URL`, both in `.env.local`.
+There is no smart contract, no wallet key and no user account. The only secrets are `LIGHTCHAIN_API_KEY` and the optional `DISCORD_WEBHOOK_URL` and `IDEAS_WEBHOOK_URL`, all in `.env.local`.
 
 ## What it costs to run
 
@@ -24,7 +24,7 @@ There is no smart contract, no wallet key and no user account. The only secrets 
 
 ## Data
 
-Everything is in one SQLite file, `data/lightrank.db`. It can be deleted. The app rebuilds it from the chains, but AI text is written again. A rebuild starts from `seed/eth-balances.json.gz`. Run `npm run seed` now and then and commit the file, so new installs stay fast.
+Everything is in one SQLite file, `data/lightrank.db`. It can be deleted, but card ideas from visitors go with it, so run `npm run ideas` first to read them. The app rebuilds it from the chains, but AI text is written again. A rebuild starts from `seed/eth-balances.json.gz`. Run `npm run seed` now and then and commit the file, so new installs stay fast.
 
 ## Handing over
 

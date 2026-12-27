@@ -4,7 +4,7 @@ Pull requests from the community are welcome.
 
 ## Suggest a card, no code needed
 
-Open [Suggest a card](https://github.com/rokhill/lightrank/issues/new?template=card.yml) and fill in the form. It works for one card or a whole new category. A maintainer checks that the rule can be read from the chain, then adds it for everyone. Wallets that already did it unlock the card the next time they are read.
+Use the "Suggest one" box at the bottom of any binder, or open [Suggest a card](https://github.com/rokhill/lightrank/issues/new?template=card.yml) on GitHub. It works for one card or a whole new category. A maintainer checks that the rule can be read from the chain, then adds it for everyone. Wallets that already did it unlock the card the next time they are read.
 
 ## Add your dApp
 
@@ -20,7 +20,7 @@ Built something on Lightchain? Give it its own set of cards with one small file.
 
 Good first changes:
 
-- Name a contract or project wallet in `lib/contracts.ts`. Link the source that confirms it.
+- Name a project wallet in `lib/project.ts`, with proof anyone can check.
 - Add a card in `lib/cards.ts`.
 - Add a picture for a card. See `docs/CARD-ART.md`.
 

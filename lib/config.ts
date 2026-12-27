@@ -44,6 +44,7 @@ export const config = {
     wallets: num(env.BIG_MOVE_WALLETS, 200),
     /** Optional. When set, the recap is posted to this Discord channel once a week. */
     discord: env.DISCORD_WEBHOOK_URL || "",
+    ideas: env.IDEAS_WEBHOOK_URL || "",
     publicUrl: (env.PUBLIC_URL || "").replace(/\/$/, ""),
   },
   /** Transactions read per list, per chain. */

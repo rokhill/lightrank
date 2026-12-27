@@ -53,6 +53,7 @@ To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
 | `lib/contracts.ts` | Known contracts and the public Project wallets |
 | `lib/chain.ts` | RPC, explorer and price reads |
 | `lib/week.ts` | The week's big moves, trading and bridge totals, the recap and the Discord post |
+| `lib/project.ts` | Every project wallet we name, how it is known, and the ownership links `npm run check` tests |
 | `lib/supply.ts` | Circulating supply estimate. Wallets it takes off are listed in `NOT_CIRCULATING` in `lib/contracts.ts` |
 | `lib/ethlogs.ts` | Ethereum holder balances from Transfer logs |
 | `lib/forge.ts` | Every coin launched, traded and graduated on the launchpad, from its event logs |
@@ -78,5 +79,4 @@ Maintained by Llihkor ([rokhill](https://github.com/rokhill)). See [CONTRIBUTING
 
 ## License
 
-MIT
-
+MIT. The Lightchain logo belongs to Lightchain. The file comes from the [Lightchain dApp Hub](https://github.com/lightchain-protocol/lcai-dApp-hub) (MIT, copyright 2026 Lightchain AI Foundation).

@@ -8,6 +8,7 @@ import { CardModal } from "@/components/CardModal";
 import { Icon } from "@/components/icons";
 import { useApp } from "@/components/Shell";
 import { amount, save, short, useApi, usd } from "@/components/store";
+import { SuggestCard } from "@/components/SuggestCard";
 import { TradingCard } from "@/components/TradingCard";
 import { Rank, TierPill } from "@/components/rank";
 import type { FeedItem, Rarity, WalletDetail } from "@/lib/types";
@@ -62,7 +63,7 @@ export default function BinderPage() {
       </div>
       {w?.isContract ? <p className="empty box">This address is a contract. It is tracked, but contracts do not collect cards. <Link href="/">Back to wallets</Link></p>
         : <div className="grid">{w ? cards.map((c) => <TradingCard key={c.id} card={c} total={w.totalCards} isNew={c.id === newest} onOpen={() => setOpen(c.id)} />) : !error ? Array.from({ length: 12 }, (_, i) => <span key={i} className="tc sk" />) : null}</div>}
-      {w && !w.isContract ? <p className="nudge suggest">Got an idea for a card? <a className="textbtn" href="https://github.com/rokhill/lightrank/issues/new?template=card.yml" target="_blank" rel="noreferrer">Suggest one</a></p> : null}
+      {w && !w.isContract ? <SuggestCard /> : null}
       {shown && w ? <CardModal card={shown} total={w.totalCards} address={address} onClose={() => setOpen(null)} onChange={onChange} /> : null}
     </div>
   );

@@ -40,6 +40,8 @@ export function getSupply(): SupplyReport | null {
   const rows = db().prepare("SELECT at, body, note FROM supply ORDER BY at DESC LIMIT 2").all() as { at: number; body: string; note: string | null }[];
   if (!rows.length) return null;
   const now = JSON.parse(rows[0].body) as Numbers;
+  // Names can improve after a count was saved.
+  for (const l of [...now.excluded, ...(now.launch ?? []), ...now.contracts]) l.name = labelFor(l.address) ?? l.name;
   return {
     ...now, at: rows[0].at, note: rows[0].note ? (JSON.parse(rows[0].note) as { text: string; proof: AiProof }) : null,
     previous: rows[1] ? { at: rows[1].at, circulating: (JSON.parse(rows[1].body) as Numbers).circulating } : null,

@@ -1,5 +1,6 @@
 import { toFunctionSelector } from "viem";
 import { SETS } from "../sets";
+import { PROJECT, projectEntry } from "./project";
 import type { Chain } from "./types";
 
 const a = (s: string) => s.toLowerCase();
@@ -36,7 +37,6 @@ export const KNOWN: Record<Chain, Record<string, Known>> = {
     [a("0x42545Ed06681Ef9406Cd6946E2fd6B615505aeF2")]: { name: "LCAI Staking (deprecated)", role: "infra" },
     [a("0x75F3D01c4D960FE986A598B7954A3b786B29cE49")]: { name: "LCAI-B governance token", role: "infra" },
     [a("0x0d047a370611437a1b8e6c2a95ea36f69fdda3be")]: { name: "Uniswap V3 pool", role: "infra" },
-    [a("0xba69032451d2682b413d18422cef40781af32755")]: { name: "Safe multisig, owner not confirmed", role: "infra" },
     [a("0x6d2932c1dfa8fe4494c3e7350b0f13547038b9fa")]: { name: "Safe multisig, owner not confirmed", role: "infra" },
   },
   lcai: {
@@ -50,21 +50,14 @@ export const KNOWN: Record<Chain, Record<string, Known>> = {
   },
 };
 
-/** Shown on every visitor's Project tab. Add official wallets here once the project confirms them. */
-export const PROJECT_WALLETS: { address: string; name: string }[] = [
-  { address: "0x786eDe8C42Ca54E54c9dCECa9b30052CF4743389", name: "DAO Treasury" },
-  { address: "0x01f80bb8e78e79881E8Ec7832fB6C2c59f64e353", name: "Bridge Vault" },
-  { address: "0x42545Ed06681Ef9406Cd6946E2fd6B615505aeF2", name: "Staking (deprecated)" },
-  { address: "0x23aa6134a556eBcc7d1Bf1556BDfc7AD5EAba5E0", name: "Claim Contract" },
-  { address: "0xD216A0c0050EdC3a9E0449EcFDf178A1652b4b68", name: "Governor" },
-  { address: "0xc783376c8237E8f1ed17d825CE7CBB4c22e3cAE5", name: "Governance Timelock" },
-  { address: "0xfB15F90298e4CcD7106E76fFB5e520315cC42B0b", name: "AI Job Registry" },
-];
+/** The few shown on the home page's Project tab. The full list, with proof for each, is in lib/project.ts. */
+export const PROJECT_WALLETS: { address: string; name: string }[] = ["DAO Treasury", "Bridge Vault", "Protocol Safe", "DUNA Clearing House Safe", "DUNA Clearing House Safe (Ethereum)", "Lightchain Deployer", "Staking (deprecated)", "Claim Contract", "AI Job Registry"]
+  .map((name) => PROJECT.find((p) => p.name === name)!).map(({ address, name }) => ({ address, name }));
 
 export function labelFor(address: string | null): string | null {
   if (!address) return null;
   const k = a(address);
-  return [...PROJECT_WALLETS, ...LAUNCH_COINS].find((w) => a(w.address) === k)?.name ?? KNOWN.eth[k]?.name ?? KNOWN.lcai[k]?.name ?? SETS.find((s) => [...s.contracts, ...(s.wallets ?? [])].some((w) => a(w) === k))?.name ?? null;
+  return projectEntry(k)?.name ?? KNOWN.eth[k]?.name ?? KNOWN.lcai[k]?.name ?? SETS.find((s) => [...s.contracts, ...(s.wallets ?? [])].some((w) => a(w) === k))?.name ?? null;
 }
 
 /** Taken off the circulating supply estimate. Add a reserve, vesting or team wallet here once it is confirmed. */
@@ -75,16 +68,16 @@ export const NOT_CIRCULATING: { address: string; name: string }[] = [PROJECT_WAL
  * in the Ethereum bridge have no backing there, so they are shown apart and never added to the supply.
  */
 export const LAUNCH_COINS: { address: string; name: string }[] = [
-  { address: "0xF73712d45137c2aefd063032b208198909a28c57", name: "Safe multisig funded from the launch coins" },
-  { address: "0x48C6570f000212E2Bfc1f38311Ca4b210987A160", name: "Launch wallet" },
+  { address: "0xF73712d45137c2aefd063032b208198909a28c57", name: "Protocol Safe" },
+  { address: "0x48C6570f000212E2Bfc1f38311Ca4b210987A160", name: "Genesis Deployer" },
 ];
 
-/** Never ranked. The bridge vault matters most: counting it would count bridged LCAI twice. */
+/** Never ranked: contracts, and anything that belongs to the project. The bridge vault matters most: counting it would count bridged LCAI twice. */
 export const NOT_RANKED = new Set([
   "0x0000000000000000000000000000000000000000",
   "0x000000000000000000000000000000000000dead",
   BRIDGE_ETH, BRIDGE_LCAI, LCAI_TOKEN, JOB_REGISTRY,
-  ...PROJECT_WALLETS.map((w) => a(w.address)), ...LAUNCH_COINS.map((w) => a(w.address)),
+  ...PROJECT.map((p) => a(p.address)),
 ]);
 
 const T = "address,uint256,uint256,uint256,address,uint256";

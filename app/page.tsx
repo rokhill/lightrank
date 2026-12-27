@@ -1,34 +1,91 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CardModal } from "@/components/CardModal";
 import { Chains, Icon } from "@/components/icons";
 import { useApp } from "@/components/Shell";
-import { ago, save, short, usd, useSaved, useSummaries, type Group, type Tracked } from "@/components/store";
-import { TradingCard, artStyle } from "@/components/TradingCard";
+import { ago, amount, save, short, usd, useApi, useSaved, useSummaries, type Tracked } from "@/components/store";
+import { TradingCard } from "@/components/TradingCard";
 import { Rank, TierPill } from "@/components/rank";
-import type { WalletSummary } from "@/lib/types";
+import type { WalletCard, WalletDetail, WalletSummary, WeekReport } from "@/lib/types";
 
-const TABS: [Group | "all", string][] = [["all", "All"], ["project", "Project"], ["personal", "Personal"], ["watching", "Watching"]];
-const PIPS = { common: 1, rare: 2, epic: 3, legendary: 4 };
+const WORTH = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const n = (x: number) => Math.round(x).toLocaleString("en-US");
 type Sort = "balance" | "rank" | "activity";
+
+function Hero() {
+  const { tracked, status, openForm } = useApp();
+  const saved = useSaved(), router = useRouter(), mine = saved.mine;
+  const { data: top } = useApi<{ rows: { address: string }[] }>(mine || !status?.snapshot ? null : "/api/ranks?page=1");
+  const who = mine ?? top?.rows[0]?.address ?? null;
+  const { data: w, error, reload } = useApi<WalletDetail>(who ? `/api/wallet/${who}` : null);
+  const [paste, setPaste] = useState(""), [msg, setMsg] = useState(""), [open, setOpen] = useState<WalletCard | null>(null);
+  const best = (w?.cards ?? []).filter((c) => c.unlocked).sort((a, b) => WORTH[b.rarity] - WORTH[a.rarity] || b.no - a.no).slice(0, 3);
+  const look = (e: React.FormEvent) => {
+    e.preventDefault();
+    const a = paste.trim().toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(a)) return setMsg("A wallet address starts with 0x and has 42 characters");
+    router.push(`/binder/${a}`);
+  };
+  return (
+    <section className="hero">
+      {mine ? (
+        <div className="h-me">
+          <h1>{tracked.find((t) => t.address === mine)?.name ?? "Your wallet"}</h1>
+          <p className="h-rank">{w ? <><b>{w.rank.rank ? `#${n(w.rank.rank)}` : <Rank r={w.rank} />}</b>{w.rank.rank ? <span><TierPill r={w.rank} />{status?.snapshot ? <small>of {n(status.snapshot.holders)} wallets</small> : null}</span> : null}</> : error ? <span className="err">{error}</span> : <span className="sk big" />}</p>
+          <div className="h-facts"><span><b>{w ? amount(w.balances.lcaiTotal) : "..."}</b><small>LCAI on both chains</small></span><span><b>{w ? usd(w.balances.usd) : "..."}</b><small>Value</small></span></div>
+          <div className="prog"><b>{w ? `${w.unlocked} of ${w.totalCards} cards unlocked` : "Reading both chains..."}</b><span className="bar"><i style={{ width: `${w ? (w.unlocked / w.totalCards) * 100 : 0}%` }} /></span></div>
+          <div className="btns"><Link className="btn" href={`/binder/${mine}`}>Open my binder</Link><Link className="btn ghost" href={`/versus?a=${mine}`}>Compare wallets</Link></div>
+        </div>
+      ) : (
+        <div className="h-me">
+          <h1>See what any LCAI wallet has done</h1>
+          <p className="lede">One rank across Ethereum and Lightchain, and a binder of cards earned on chain. No sign-up and nothing to connect.</p>
+          <form className="h-find" onSubmit={look}><input value={paste} onChange={(e) => { setPaste(e.target.value); setMsg(""); }} placeholder="Paste a wallet address, 0x..." aria-label="Wallet address" spellCheck={false} autoComplete="off" /><button className="btn">Show cards</button></form>
+          {msg ? <p className="err" role="alert">{msg}</p> : null}
+          <p className="nudge"><button className="textbtn" onClick={() => openForm()}>Add your wallet</button> to keep your rank here, or <Link className="textbtn" href="/ranks">browse the ranks</Link>.</p>
+        </div>
+      )}
+      <div className="h-cards">
+        {best.length ? <div className={`fan f${best.length}`}>{[...best].reverse().map((c) => <span key={c.id}><TradingCard card={c} total={w!.totalCards} onOpen={() => setOpen(c)} /></span>)}</div> : w ? <p className="muted">No cards yet. They unlock as the wallet does things on chain.</p> : who ? <span className="sk fanload" /> : null}
+        {best.length ? <small>{mine ? "Your best cards" : <>Earned by <Link href={`/binder/${who}`}>the #1 holder</Link></>}</small> : null}
+      </div>
+      {open && w ? <CardModal card={open} total={w.totalCards} address={w.address} onClose={() => setOpen(null)} onChange={reload} /> : null}
+    </section>
+  );
+}
+
+function WeekStrip() {
+  const { data } = useApi<{ week: WeekReport | null }>("/api/week", 300_000), w = data?.week;
+  if (!w) return null;
+  const net = w.totals.bought - w.totals.sold, bridge = w.totals.toLightchain - w.totals.toEthereum;
+  return (
+    <section>
+      <div className="h-head"><h2>This week in LCAI</h2><Link className="textbtn" href="/week">See it all</Link></div>
+      <div className="tiles four">
+        <span><small>Uniswap</small><b>{n(Math.abs(net))}</b><small>LCAI more {net >= 0 ? "bought than sold" : "sold than bought"}</small></span>
+        <span><small>Bridge</small><b>{n(Math.abs(bridge))}</b><small>LCAI more moved to {bridge >= 0 ? "Lightchain" : "Ethereum"}</small></span>
+        <span><small>Big moves</small><b>{n(w.moves.length)}</b><small>of {n(w.min)} LCAI or more</small></span>
+        {w.forge ? <span><small>New coins</small><b>{n(w.forge.launched)}</b><small>{n(w.forge.graduated)} graduated</small></span> : null}
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
   const { tracked, openForm, status } = useApp();
   const saved = useSaved();
-  const [tab, setTab] = useState<Group | "all">("all");
+  const [tab, setTab] = useState<"own" | "project">("own");
   const [sort, setSort] = useState<{ by: Sort; up: boolean }>({ by: "balance", up: false });
   const [menu, setMenu] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const addresses = useMemo(() => tracked.map((t) => t.address), [tracked]);
-  const data = useSummaries(addresses);
+  const list = useMemo(() => tracked.filter((t) => (t.group === "project") === (tab === "project")), [tracked, tab]);
+  const data = useSummaries(useMemo(() => list.map((t) => t.address), [list]));
   useEffect(() => { if (!menu) return; const f = () => setMenu(null); addEventListener("click", f); return () => removeEventListener("click", f); }, [menu]);
 
   const get = (a: string) => { const s = data.get(a); return s && s !== "failed" ? s : null; };
   const value = (s: WalletSummary | null) => (!s ? -Infinity : sort.by === "balance" ? s.balances.usd ?? s.balances.lcaiTotal : sort.by === "rank" ? -(s.rank.rank ?? Infinity) : s.lastActivity ?? 0);
-  const rows = tracked.filter((t) => tab === "all" || t.group === tab).sort((a, b) => { const x = value(get(a.address)), y = value(get(b.address)); return x === y ? 0 : (x > y ? -1 : 1) * (sort.up ? -1 : 1); });
-  const newest = tracked.map((t) => ({ t, s: get(t.address) })).filter((x) => x.s?.newest).sort((a, b) => Number(b.t.group !== "watching") - Number(a.t.group !== "watching") || b.s!.newest!.unlockedAt! - a.s!.newest!.unlockedAt! || PIPS[b.s!.newest!.rarity] - PIPS[a.s!.newest!.rarity])[0];
-  const card = newest?.s?.newest ?? null;
+  const rows = [...list].sort((a, b) => { const x = value(get(a.address)), y = value(get(b.address)); return x === y ? 0 : (x > y ? -1 : 1) * (sort.up ? -1 : 1); });
 
   const Head = ({ by, children }: { by: Sort; children: string }) => (
     <button className={sort.by === by ? "on" : ""} onClick={() => setSort((s) => ({ by, up: s.by === by ? !s.up : false }))} aria-label={`Sort by ${children}`}>{children}{sort.by === by ? <span aria-hidden>{sort.up ? "↑" : "↓"}</span> : null}</button>
@@ -51,20 +108,16 @@ export default function Home() {
 
   return (
     <div className="home">
-      <h1 className="sr">Wallets</h1>
+      <Hero />
+      {status && !status.snapshot ? <p className="nudge">{status.snapshotError && !status.snapshotRunning ? `Ranks are unavailable: ${status.snapshotError}` : "Counting every LCAI holder on both chains. Ranks appear when that finishes."}</p> : null}
+      <WeekStrip />
       <section className="list">
         <div className="tabs" role="tablist">
-          {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+          <button role="tab" aria-selected={tab === "own"} onClick={() => setTab("own")}>My wallets</button><button role="tab" aria-selected={tab === "project"} onClick={() => setTab("project")}>Project</button>
           <button className="btn add" onClick={() => openForm()}><Icon name="plus" size={24} />Add wallet</button>
         </div>
-        {card && newest ? (
-          <button className="banner" onClick={() => setOpen(true)}>
-            <img className="bg" src={card.art} alt="" style={artStyle(card)} /><span className="bcard"><TradingCard card={card} total={newest.s!.totalCards} /></span>
-            <span className="btxt"><small><Icon name="spark" size={14} /> Newest card</small><b>{card.title}</b><span>{card.unlock}</span></span><Icon name="right" />
-          </button>
-        ) : null}
         <div className="table" role="table" aria-label="Wallets">
-          <div className="tr th" role="row"><span>Chain</span><span>Nickname</span><span>Address</span><span><Head by="balance">Balance</Head></span><span><Head by="rank">Rank</Head></span><span>Tier</span><span><Head by="activity">Last Activity</Head></span><span /></div>
+          {rows.length ? <div className="tr th" role="row"><span>Chain</span><span>Nickname</span><span>Address</span><span><Head by="balance">Balance</Head></span><span><Head by="rank">Rank</Head></span><span>Tier</span><span><Head by="activity">Last Activity</Head></span><span /></div> : null}
           {rows.map((t) => {
             const s = get(t.address), failed = data.get(t.address) === "failed";
             return (
@@ -80,20 +133,10 @@ export default function Home() {
               </div>
             );
           })}
-          {!rows.length ? <p className="empty">{tab === "watching" ? "Watch any wallet. Paste its address and it shows up here." : "No wallets here yet."} <button className="textbtn" onClick={() => openForm()}>Add wallet</button></p> : null}
+          {!rows.length ? <p className="empty">Your wallets, and any you want to watch, show up here. <button className="textbtn" onClick={() => openForm()}>Add wallet</button></p> : null}
         </div>
-        {tab === "all" && tracked.length && !saved.wallets.length ? <p className="nudge">These are the project's own wallets. Add yours to see your rank and open your first cards.</p> : null}
-        {status && !status.snapshot ? <p className="nudge">{status.snapshotError && !status.snapshotRunning ? `Ranks are unavailable: ${status.snapshotError}` : "Counting every LCAI holder on both chains. Ranks appear when that finishes."}</p> : null}
+        {tab === "project" ? <p className="nudge"><Link className="textbtn" href="/project">See every project wallet and how we know</Link></p> : null}
       </section>
-      <aside className="newest">
-        <h2><Icon name="spark" size={30} />Newest card</h2>
-        {card && newest ? <><div className="glow"><TradingCard card={card} total={newest.s!.totalCards} full onOpen={() => setOpen(true)} /></div>
-          <Link className="btn wide" href={`/binder/${newest.t.address}`}>View binder</Link></>
-          : saved.wallets.some((w) => !data.has(w.address)) ? <span className="tc sk" />
-          : <div className="nocard"><Icon name="lock" size={40} /><p>Add a wallet to see the cards it has already earned.</p><button className="btn wide" onClick={() => openForm()}>Add wallet</button></div>}
-      </aside>
-      {open && card && newest ? <CardModal card={card} total={newest.s!.totalCards} address={newest.t.address} onClose={() => setOpen(false)} onChange={noop} /> : null}
     </div>
   );
 }
-const noop = () => {};
