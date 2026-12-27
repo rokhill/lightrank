@@ -1,8 +1,8 @@
 /**
- * Wallets and contracts that belong to the Lightchain project, its DAO or its DUNA, and how each one is known.
+ * Wallets and contracts that belong to the Lightchain project or its DAO, community wallets, and how each one is known.
  * Only add an address with proof anyone can check. `npm run check` asks the chain about every link in OWNERSHIP below.
  */
-export type ProjectGroup = "Treasury and reserves" | "Bridge and markets" | "Operations" | "Protocol contracts" | "Governance" | "Earlier contracts";
+export type ProjectGroup = "Treasury and reserves" | "Community wallets" | "Bridge and markets" | "Operations" | "Protocol contracts" | "Governance" | "Earlier contracts";
 export interface ProjectEntry { address: string; name: string; group: ProjectGroup; chains: ("eth" | "lcai")[]; proof: string }
 
 const e = (group: ProjectGroup, rows: [address: string, name: string, chains: "eth" | "lcai" | "both", proof: string][]): ProjectEntry[] =>
@@ -12,10 +12,12 @@ export const PROJECT: ProjectEntry[] = [
   ...e("Treasury and reserves", [
     ["0x786eDe8C42Ca54E54c9dCECa9b30052CF4743389", "DAO Treasury", "lcai", "Listed in the Lightchain docs. Its owner on chain is the DAO Timelock."],
     ["0xf73712d45137C2aEfD063032b208198909a28c57", "Protocol Safe", "lcai", "Listed in the Lightchain docs. It owns the protocol contracts and needs 3 of 5 signers."],
-    ["0xFc21263493BD8EBD99C8E4A9Fc249A5087A6e047", "DUNA Clearing House Safe", "lcai", "Named in passed DAO proposals and the DUNA's public ledger. Needs 3 of 5 signers."],
-    ["0xba69032451D2682b413d18422cef40781af32755", "DUNA Clearing House Safe (Ethereum)", "eth", "Named in passed DAO proposals and the DUNA's public ledger. Needs 3 of 5 signers."],
     ["0x48C6570f000212E2Bfc1f38311Ca4b210987A160", "Genesis Deployer", "lcai", "Listed in the Lightchain docs. It held the coins Lightchain launched with and sent 9.967 billion LCAI to the Lightchain Deployer."],
     ["0x000000000000000000000000000000000000dEaD", "Burn address", "both", "The standard address nobody can spend from."],
+  ]),
+  ...e("Community wallets", [
+    ["0xFc21263493BD8EBD99C8E4A9Fc249A5087A6e047", "DUNA Clearing House Safe", "lcai", "A community wallet run by the marketing group. It sells LCAI to pay DAO contractors. Named in passed DAO proposals and the DUNA's public ledger. Needs 3 of 5 signers."],
+    ["0xba69032451D2682b413d18422cef40781af32755", "DUNA Clearing House Safe (Ethereum)", "eth", "A community wallet run by the marketing group. It sells LCAI to pay DAO contractors. Named in passed DAO proposals and the DUNA's public ledger. Needs 3 of 5 signers."],
   ]),
   ...e("Bridge and markets", [
     ["0x01f80bb8e78e79881E8Ec7832fB6C2c59f64e353", "Bridge Vault", "eth", "Used by bridge.lightchain.ai. It locks LCAI on Ethereum and its route points to the Lightchain side."],

@@ -51,7 +51,7 @@ export const KNOWN: Record<Chain, Record<string, Known>> = {
 };
 
 /** The few shown on the home page's Project tab. The full list, with proof for each, is in lib/project.ts. */
-export const PROJECT_WALLETS: { address: string; name: string }[] = ["DAO Treasury", "Bridge Vault", "Protocol Safe", "DUNA Clearing House Safe", "DUNA Clearing House Safe (Ethereum)", "Lightchain Deployer", "Staking (deprecated)", "Claim Contract", "AI Job Registry"]
+export const PROJECT_WALLETS: { address: string; name: string }[] = ["DAO Treasury", "Bridge Vault", "Protocol Safe", "Lightchain Deployer", "Staking (deprecated)", "Claim Contract", "AI Job Registry"]
   .map((name) => PROJECT.find((p) => p.name === name)!).map(({ address, name }) => ({ address, name }));
 
 export function labelFor(address: string | null): string | null {
@@ -60,17 +60,11 @@ export function labelFor(address: string | null): string | null {
   return projectEntry(k)?.name ?? KNOWN.eth[k]?.name ?? KNOWN.lcai[k]?.name ?? SETS.find((s) => [...s.contracts, ...(s.wallets ?? [])].some((w) => a(w) === k))?.name ?? null;
 }
 
-/** Taken off the circulating supply estimate. Add a reserve, vesting or team wallet here once it is confirmed. */
-export const NOT_CIRCULATING: { address: string; name: string }[] = [PROJECT_WALLETS[0]];
-
-/**
- * Lightchain launched with its own full set of coins in one wallet. Coins paid out of that set without LCAI being locked
- * in the Ethereum bridge have no backing there, so they are shown apart and never added to the supply.
- */
-export const LAUNCH_COINS: { address: string; name: string }[] = [
-  { address: "0xF73712d45137c2aefd063032b208198909a28c57", name: "Protocol Safe" },
-  { address: "0x48C6570f000212E2Bfc1f38311Ca4b210987A160", name: "Genesis Deployer" },
-];
+/** LCAI held for other people (traders, stakers, voters and users), and community wallets that spend it. It stays in the circulating supply. */
+const HOLDS_FOR_OTHERS = new Set(["Uniswap V3 pool", "Buy and Bridge Zap", "Core DEX Router", "Core DEX Wrapped LCAI", "LCAI Token", "AI Job Registry", "Session Manager", "Worker Registry (worker stakes)", "Validator Deposits", "Native Votes", "Staking (deprecated)", "LCAI-B ballots (old DAO)", "DUNA Clearing House Safe", "DUNA Clearing House Safe (Ethereum)"]);
+const APART = new Set(["Burn address", "Bridge Vault", "Bridge (Lightchain side)"]);
+/** Taken off the circulating supply: every other project wallet, including the claim contract, whose LCAI nobody has collected yet. */
+export const NOT_CIRCULATING: { address: string; name: string }[] = PROJECT.filter((p) => !HOLDS_FOR_OTHERS.has(p.name) && !APART.has(p.name)).map(({ address, name }) => ({ address: a(address), name }));
 
 /** Never ranked: contracts, and anything that belongs to the project. The bridge vault matters most: counting it would count bridged LCAI twice. */
 export const NOT_RANKED = new Set([

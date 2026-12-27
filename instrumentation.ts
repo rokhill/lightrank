@@ -2,9 +2,11 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { config } = await import("./lib/config");
   const { latestSnapshot, takeSnapshot, snapState } = await import("./lib/rank");
+  const { getSupply } = await import("./lib/supply");
   const tick = () => {
     const age = Date.now() - (latestSnapshot()?.at ?? 0);
-    if (snapState.running || age < config.rank.refreshHours * 3_600_000) return;
+    // No supply means the last count was made with an older method, so count again.
+    if (snapState.running || (age < config.rank.refreshHours * 3_600_000 && getSupply())) return;
     takeSnapshot((m) => console.log(`[rank] ${m}`)).catch((e) => console.warn(`[rank] ${e.message}`));
   };
   // After a restart with a recent count, refresh what is built on top of it, including text that was waiting for an API key.

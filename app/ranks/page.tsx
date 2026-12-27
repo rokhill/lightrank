@@ -32,7 +32,7 @@ export default function Ranks() {
           <div className="tr th" role="row"><span>Rank</span><span>Wallet</span><span>Tier</span><span>Lightchain</span><span>Ethereum</span><span>Combined LCAI</span></div>
           {page === 1 ? project.slice(0, all ? undefined : 5).map((x) => (
             <Link href={`/binder/${x.address}`} className="tr proj" role="row" key={x.address}>
-              <span className="r-no">-</span><span className="r-who">{x.name}</span><span><i className="tier t-Project">Project</i></span><span className="r-l">{amount(x.lcai)}</span><span className="r-e">{amount(x.eth)}</span><b className="r-t">{amount(x.eth + x.lcai)}</b></Link>)) : null}
+              <span className="r-no">-</span><span className="r-who">{x.name}</span><span><i className="tier t-Project">{x.name.startsWith("DUNA") ? "Community" : "Project"}</i></span><span className="r-l">{amount(x.lcai)}</span><span className="r-e">{amount(x.eth)}</span><b className="r-t">{amount(x.eth + x.lcai)}</b></Link>)) : null}
           {page === 1 && project.length ? <p className="projmore">{project.length > 5 ? <button className="textbtn" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${project.length} project wallets`}</button> : null}<Link className="textbtn" href="/project">How we know</Link></p> : null}
           {data.rows.map((r) => { const t = tracked.find((x) => x.address === r.address); return (
             <Link href={`/binder/${r.address}`} className={`tr ${t ? "mark" : ""}`} role="row" key={r.address}>

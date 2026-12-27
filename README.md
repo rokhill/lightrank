@@ -2,7 +2,7 @@
 
 Your LCAI rank across Ethereum and Lightchain in one number, and a binder of trading cards your wallet earns by doing things on chain. An open model on the Lightchain network reviews any wallet on request, explains any transaction in plain words, calls wallet matchups and writes a weekly recap a community can post to Discord. Every answer keeps its on-chain job ID.
 
-![A card binder with 35 of 60 cards unlocked](docs/img/binder.webp)
+![The card binder with 56 of 132 cards unlocked, on demo data](docs/img/binder.webp)
 
 ![This week in LCAI: Uniswap and bridge totals and the biggest moves](docs/img/week.webp)
 
@@ -39,8 +39,9 @@ To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
 ## How it works
 
 - **Rank.** An address belongs to the same owner on both chains, so its LCAI token balance on Ethereum and its native LCAI on Lightchain are added together. The app builds the holder list every six hours: Lightchain from Lightscan, Ethereum from the LCAI token's Transfer logs (starting from the saved balances in `seed/`, then only new blocks), then places live balances against that count. Contracts are left out. So is the bridge vault, because counting it would count bridged LCAI twice. LCAI that is staked or sitting in a pool belongs to a contract, so it does not count toward a wallet's rank. Exchange wallets that are not contracts do appear.
+- **Circulating supply.** Every balance on both chains, less the bridge, burned LCAI and treasury and project wallets. LCAI in pools and staking counts. Circulating, treasury and project, and burned always add up to the 10 billion on Ethereum. Lightchain's launch coins that were never put behind the bridge are left out, and `npm run check` fails if more of them appear.
 - **Tiers.** Violet is the top 100, Gold the top 1,000, Silver the top 5,000, Bronze everyone else with a rank.
-- **Cards.** There are 132, defined in `lib/cards.ts`, including sets for launching and trading coins on Lightchain for the DAO, for early backers and workers, and for LightMarket, LightTable and LightSurvivor. Any dApp can add its own set. See [docs/ADD-YOUR-DAPP.md](docs/ADD-YOUR-DAPP.md). Code decides every unlock from chain data and stores the transaction that earned it. Cards are kept once earned. Cards for a balance or rank have no transaction, so they carry the date they were first seen.
+- **Cards.** There are 132, defined in `lib/cards.ts`, including sets for launching and trading coins on Lightchain, for the DAO, for early backers and workers, and for LightMarket, LightTable and LightSurvivor. Any dApp can add its own set. See [docs/ADD-YOUR-DAPP.md](docs/ADD-YOUR-DAPP.md). Code decides every unlock from chain data and stores the transaction that earned it. Cards are kept once earned. Cards for a balance or rank have no transaction, so they carry the date they were first seen.
 - **The model's job.** It writes each card's line, reviews wallets, explains transactions, compares wallets, recaps the week and answers questions. It never supplies a figure: card lines containing digits are refused, and any number in an answer that is not in the wallet's data is flagged to the reader.
 - **Activity.** A bridge trip is a departure on one chain and a delivery on the other. The app joins the two into one event, so bridging does not look like selling.
 - **Volume** on a card is the LCAI and ETH the wallet has moved, at prices when the card was unlocked. A `+` means the wallet has more history than the app reads.
@@ -54,7 +55,7 @@ To keep it running with PM2: `pm2 start ecosystem.config.cjs && pm2 save`
 | `lib/chain.ts` | RPC, explorer and price reads |
 | `lib/week.ts` | The week's big moves, trading and bridge totals, the recap and the Discord post |
 | `lib/project.ts` | Every project wallet we name, how it is known, and the ownership links `npm run check` tests |
-| `lib/supply.ts` | Circulating supply estimate. Wallets it takes off are listed in `NOT_CIRCULATING` in `lib/contracts.ts` |
+| `lib/supply.ts` | Circulating supply. Project wallets it takes off come from `lib/project.ts`, sorted by `NOT_CIRCULATING` in `lib/contracts.ts`. `npm run snapshot` counts again and prints every line |
 | `lib/ethlogs.ts` | Ethereum holder balances from Transfer logs |
 | `lib/forge.ts` | Every coin launched, traded and graduated on the launchpad, from its event logs |
 | `sets/` | One file for each dApp with its own cards. Read by `lib/sets.ts` |

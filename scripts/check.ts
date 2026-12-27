@@ -69,6 +69,16 @@ await step("Ethereum holders", async () => {
   const { c } = db().prepare("SELECT COUNT(*) c FROM eth_token WHERE amt>0").get() as { c: number };
   return `${c.toLocaleString("en-US")} holders, top 20 balances match the token contract. Largest:${value!.slice(0, 5).map((h: { address: string; amount: number; contract: boolean }) => `\n        ${h.address} ${Math.round(h.amount).toLocaleString("en-US")}${h.contract ? " (contract)" : ""}`).join("")}`;
 });
+await step("Bridge", async () => {
+  const { LAUNCH_COINS_OUT } = await import("../lib/supply"), n = (x: number) => Math.round(x).toLocaleString("en-US");
+  const [vault, side] = await Promise.all([readLive(BRIDGE_ETH), readLive(BRIDGE_LCAI)]);
+  let all = 0, burned = 0;
+  for await (const rows of holderPages("lcai")) for (const r of rows) { all += r.amount; if (/^0x0+(dead)?$/.test(r.address)) burned += r.amount; }
+  const launch = all - side.lcaiNative - burned - vault.lcaiOnEth;
+  // A few transfers are always on their way across.
+  must(launch < LAUNCH_COINS_OUT + 2_000_000, `${n(launch - LAUNCH_COINS_OUT)} LCAI more than expected is out on Lightchain without LCAI locked on Ethereum`);
+  return `${n(vault.lcaiOnEth)} locked on Ethereum backs the LCAI on Lightchain. Launch coins outside the bridge: ${n(launch)}, as expected`;
+});
 if (!config.ai.key) console.log("SKIP  Lightchain AI: LIGHTCHAIN_API_KEY is not set");
 else await step("Lightchain AI", async () => {
   const { runJob } = await import("../lib/ai");

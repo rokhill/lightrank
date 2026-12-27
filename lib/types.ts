@@ -5,9 +5,23 @@ export interface WeekTotals { bought: number; sold: number; buys: number; sells:
 export interface WeekReport { at: number; min: number; totals: WeekTotals; forge: { launched: number; graduated: number; volume: number } | null; moves: Move[]; recap: AiNote | null }
 export interface AiNote { text: string; proof: AiProof; stray?: string[] }
 export interface SupplyLine { address: string; name: string | null; eth: number; lcai: number }
+/** Everything on one chain, and what is left once the bridge, burned LCAI and project wallets are taken off. */
+export interface SupplyChain { all: number; bridge: number; burned: number; project: number; circulating: number }
 export interface SupplyReport {
-  at: number; circulating: number; ethTotal: number; vault: number; onEth: number; onLcai: number; burned: number; unbacked: number; launch: SupplyLine[];
-  excluded: SupplyLine[]; contracts: SupplyLine[];
+  at: number; circulating: number; max: number; eth: SupplyChain; lcai: SupplyChain;
+  /**
+   * Launch coins held in project wallets. Lightchain started with its own 10 billion so the bridge had coins to release.
+   * These were never put behind the bridge, so no LCAI on Ethereum backs them and they are not part of the supply.
+   */
+  unmatched: number;
+  /** The 10 billion, with every LCAI counted once: public, held by the treasury and project, or burned. */
+  reserve: { eth: number; lcai: number }; burned: number;
+  /** CoinGecko's formula for coins on two chains: the Ethereum total, less burned LCAI and project wallets on both chains. */
+  fromTotal: number;
+  /** Project wallets, taken off. */
+  project: SupplyLine[];
+  /** Who holds the circulating LCAI. These three add up to it. */
+  wallets: number; contracts: SupplyLine[]; otherContracts: number;
   previous: { at: number; circulating: number } | null; note: { text: string; proof: AiProof } | null;
 }
 export type Chain = "eth" | "lcai";

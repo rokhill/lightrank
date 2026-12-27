@@ -34,7 +34,7 @@ function Hero() {
         <div className="h-me">
           <h1>{tracked.find((t) => t.address === mine)?.name ?? "Your wallet"}</h1>
           <p className="h-rank">{w ? <><b>{w.rank.rank ? `#${n(w.rank.rank)}` : <Rank r={w.rank} />}</b>{w.rank.rank ? <span><TierPill r={w.rank} />{status?.snapshot ? <small>of {n(status.snapshot.holders)} wallets</small> : null}</span> : null}</> : error ? <span className="err">{error}</span> : <span className="sk big" />}</p>
-          <div className="h-facts"><span><b>{w ? amount(w.balances.lcaiTotal) : "..."}</b><small>LCAI on both chains</small></span><span><b>{w ? usd(w.balances.usd) : "..."}</b><small>Value</small></span></div>
+          <div className="h-facts"><span><b>{w ? amount(w.balances.lcaiTotal) : "..."}</b><small>LCAI on both chains</small></span><span><b>{w ? usd(w.balances.usd) : "..."}</b><small>Value, with ETH</small></span></div>
           <div className="prog"><b>{w ? `${w.unlocked} of ${w.totalCards} cards unlocked` : "Reading both chains..."}</b><span className="bar"><i style={{ width: `${w ? (w.unlocked / w.totalCards) * 100 : 0}%` }} /></span></div>
           <div className="btns"><Link className="btn" href={`/binder/${mine}`}>Open my binder</Link><Link className="btn ghost" href={`/versus?a=${mine}`}>Compare wallets</Link></div>
         </div>

@@ -47,7 +47,7 @@ export default function BinderPage() {
           <button className="addr" onClick={() => navigator.clipboard?.writeText(address)} title="Copy address">{short(address)} <Icon name="copy" size={13} /></button>
         </span>
         <span className="prog"><b>{w ? `${w.unlocked} / ${w.totalCards} unlocked` : "Reading both chains"}</b><span className="bar"><i style={{ width: w ? `${(w.unlocked / w.totalCards) * 100}%` : 0 }} /></span></span>
-        {w ? <span className="facts"><span><small>Rank</small><b><Rank r={w.rank} /></b></span><span><small>Tier</small><TierPill r={w.rank} /></span><span><small>LCAI, both chains</small><b title={`${amount(w.balances.lcaiNative)} on Lightchain, ${amount(w.balances.lcaiOnEth)} on Ethereum`}>{amount(w.balances.lcaiTotal)}</b></span><span><small>Value</small><b>{usd(w.balances.usd)}</b></span></span> : null}
+        {w ? <span className="facts"><span><small>Rank</small><b><Rank r={w.rank} /></b></span><span><small>Tier</small><TierPill r={w.rank} /></span><span><small>LCAI, both chains</small><b title={`${amount(w.balances.lcaiNative)} on Lightchain, ${amount(w.balances.lcaiOnEth)} on Ethereum`}>{amount(w.balances.lcaiTotal)}</b></span><span><small>Value, with ETH</small><b>{usd(w.balances.usd)}</b></span></span> : null}
         <label className="sort"><span className="sr">Sort cards</span><select value={sort} onChange={(e) => setSort(e.target.value)}><option value="new">Newest first</option><option value="rare">Rarest first</option><option value="no">Card number</option></select></label>
       </div>
       {error ? <p className="empty box">{error} <button className="textbtn" onClick={reload}>Try again</button></p> : null}

@@ -10,8 +10,8 @@ export default function Project() {
   const groups = [...new Set(data?.entries.map((x) => x.group))];
   return (
     <div className="page">
-      <h1>Project wallets</h1>
-      <p className="lede">Wallets and contracts that belong to Lightchain, its DAO or its DUNA, and how we know. None of them are ranked.{data?.at ? ` LCAI amounts counted ${ago(data.at / 1000)}.` : ""}</p>
+      <h1>Project and community wallets</h1>
+      <p className="lede">Wallets and contracts that belong to Lightchain or its DAO, plus community wallets, and how we know. None of them are ranked.{data?.at ? ` LCAI amounts counted ${ago(data.at / 1000)}.` : ""}</p>
       {!data ? <p className="empty box">{error ?? "Loading..."}</p> : groups.map((g) => (
         <section key={g} className="pgroup">
           <h2>{g}</h2>

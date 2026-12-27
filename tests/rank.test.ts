@@ -23,9 +23,13 @@ test("snapshot, combined ranks, cards and AI text, end to end", { timeout: 180_0
   const { getSupply } = await import("../lib/supply");
   await new Promise((r) => setTimeout(r, 300));
   const c = getSupply()!;
-  assert.ok(Math.abs(c.circulating - (c.ethTotal - c.burned - c.excluded[0].lcai)) < 1);
-  assert.equal(Math.round(c.vault), 1.2e9); assert.equal(Math.round(c.burned), 3.8e8); assert.equal(Math.round(c.excluded[0].lcai), 8e8);
-  assert.ok(Math.abs(c.unbacked - (c.onLcai - c.vault)) < 1 && c.unbacked > 0); assert.equal(Math.round(c.launch[0].lcai), 2.4e8);
+  const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1, `${x} is not ${y}`), sumOf = (l: { eth: number; lcai: number }[]) => l.reduce((t, x) => t + x.eth + x.lcai, 0);
+  for (const side of [c.eth, c.lcai]) near(side.circulating, side.all - side.bridge - side.burned - side.project);
+  near(c.circulating, c.eth.circulating + c.lcai.circulating); near(c.circulating, c.wallets + sumOf(c.contracts) + c.otherContracts);
+  near(sumOf(c.project), c.eth.project + c.lcai.project); near(c.circulating - c.fromTotal, c.unmatched);
+  near(c.circulating + c.reserve.eth + c.reserve.lcai + c.burned, c.max); near(c.lcai.circulating + c.reserve.lcai, c.eth.bridge);
+  assert.equal(Math.round(c.eth.bridge), 1.2e9); assert.equal(Math.round(c.eth.burned), 3.8e8);
+  assert.deepEqual(c.project.slice(0, 2).map((l) => l.name), ["DAO Treasury", "Protocol Safe"]);
   assert.match(c.note!.proof.jobId, /^demo-/);
   const w = await getDetail(DEMO[0].address);
   const row = rankPage(1, 6000).rows.find((r) => r.address === DEMO[0].address)!;
