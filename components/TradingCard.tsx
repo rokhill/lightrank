@@ -1,5 +1,6 @@
 "use client";
 import type { CSSProperties } from "react";
+import { POWERS } from "@/lib/powers";
 import type { Rarity, WalletCard } from "@/lib/types";
 import { ChainIcon, Icon } from "./icons";
 import { compactUsd } from "./store";
@@ -28,6 +29,24 @@ export function artStyle({ no, ownArt }: WalletCard): CSSProperties | undefined 
 export const Pips = ({ rarity }: { rarity: Rarity }) => (
   <span className="pips">{Array.from({ length: { common: 1, rare: 2, epic: 3, legendary: 4 }[rarity] }, (_, i) => <i key={i} />)}</span>
 );
+
+/** A card's attack and health in a battle. */
+export const BattleStats = ({ id }: { id: string }) => { const p = POWERS[id]; return p ? <span className="bstats"><b className="atk">{p.attack} attack</b><b className="hp">{p.health} health</b></span> : null; };
+
+/** A card in the binder, with what it does and how to get it written underneath. */
+export function BinderCard(props: { card: WalletCard; total: number; isNew?: boolean; onOpen: () => void }) {
+  const { card } = props, p = POWERS[card.id];
+  return (
+    <div className={`bcard ${card.unlocked ? "" : "off"}`} style={{ "--rc": RARITY_COLOR[card.rarity] } as CSSProperties}>
+      <TradingCard {...props} />
+      <div className="bnote">
+        {!card.unlocked ? <strong>{card.title}</strong> : null}
+        {p ? <><BattleStats id={card.id} /><p><small>What it does</small>{p.power}</p></> : null}
+        <p><small>{card.unlocked ? "How you got it" : "How to get it"}</small>{card.unlock}</p>
+      </div>
+    </div>
+  );
+}
 
 export function TradingCard({ card, total, full = false, isNew = false, onOpen }: { card: WalletCard; total: number; full?: boolean; isNew?: boolean; onOpen?: () => void }) {
   const Tag = onOpen ? "button" : "div";

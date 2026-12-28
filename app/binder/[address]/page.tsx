@@ -9,7 +9,7 @@ import { Icon } from "@/components/icons";
 import { useApp } from "@/components/Shell";
 import { amount, save, short, useApi, usd } from "@/components/store";
 import { SuggestCard } from "@/components/SuggestCard";
-import { TradingCard } from "@/components/TradingCard";
+import { BinderCard } from "@/components/TradingCard";
 import { Rank, TierPill } from "@/components/rank";
 import type { FeedItem, Rarity, WalletDetail } from "@/lib/types";
 
@@ -62,7 +62,7 @@ export default function BinderPage() {
         {w ? <label className="sort sets"><span className="sr">Card set</span><select value={set} onChange={(e) => setSet(e.target.value)}><option value="all">Every set</option>{[...new Set(w.cards.map((c) => c.set))].map((n) => { const l = w.cards.filter((c) => c.set === n); return <option key={n} value={n}>{n} {l.filter((c) => c.unlocked).length}/{l.length}</option>; })}</select></label> : null}
       </div>
       {w?.isContract ? <p className="empty box">This address is a contract. It is tracked, but contracts do not collect cards. <Link href="/">Back to wallets</Link></p>
-        : <div className="grid">{w ? cards.map((c) => <TradingCard key={c.id} card={c} total={w.totalCards} isNew={c.id === newest} onOpen={() => setOpen(c.id)} />) : !error ? Array.from({ length: 12 }, (_, i) => <span key={i} className="tc sk" />) : null}</div>}
+        : <div className="grid">{w ? cards.map((c) => <BinderCard key={c.id} card={c} total={w.totalCards} isNew={c.id === newest} onOpen={() => setOpen(c.id)} />) : !error ? Array.from({ length: 12 }, (_, i) => <span key={i} className="tc sk" />) : null}</div>}
       {w && !w.isContract ? <SuggestCard /> : null}
       {shown && w ? <CardModal card={shown} total={w.totalCards} address={address} onClose={() => setOpen(null)} onChange={onChange} /> : null}
     </div>

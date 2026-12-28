@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { cardLine, clean, strayNumbers } from "../lib/ai";
 import { CARDS, type CardInput } from "../lib/cards";
 import { NO_FORGE } from "../lib/forge";
+import { POWERS } from "../lib/powers";
 import { backers } from "../sets/backers";
 import { dao } from "../sets/dao";
 import { lightsurvivor } from "../sets/lightsurvivor";
@@ -172,4 +173,9 @@ test("vesting is counted by month, and a claim is not a trade", () => {
   assert.ok(ev.every((e) => e.kind === "call"));
   const m = backers.metrics(ctx([act("worker", ME)], ev));
   assert.deepEqual([high(m.claimed), high(m.slow), high(m.months), high(m.worker), high(m.slashed)], [1, 1, 2, 1, 0]);
+});
+
+test("every card has a battle power, and no power is left over", () => {
+  assert.deepEqual(Object.keys(POWERS).sort(), CARDS.map((c) => c.id).sort());
+  for (const p of Object.values(POWERS)) assert.ok(p.power.length > 10 && p.attack >= 0 && p.health > 0);
 });
