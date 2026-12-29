@@ -47,6 +47,8 @@ export const config = {
     ideas: env.IDEAS_WEBHOOK_URL || "",
     publicUrl: (env.PUBLIC_URL || "").replace(/\/$/, ""),
   },
+  /** Where the card game answers, so binders can show fight records. */
+  gameApi: (env.GAME_API_URL || "http://localhost:3140").replace(/\/$/, ""),
   /** Transactions read per list, per chain. */
   historyLimit: num(env.HISTORY_LIMIT, 2000),
   demo: env.DEMO === "1",

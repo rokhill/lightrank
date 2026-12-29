@@ -8,6 +8,7 @@ import { CardModal } from "@/components/CardModal";
 import { Icon } from "@/components/icons";
 import { useApp } from "@/components/Shell";
 import { amount, save, short, useApi, usd } from "@/components/store";
+import { BinderRank } from "@/components/BinderRank";
 import { SuggestCard } from "@/components/SuggestCard";
 import { BinderCard } from "@/components/TradingCard";
 import { Rank, TierPill } from "@/components/rank";
@@ -52,6 +53,7 @@ export default function BinderPage() {
         {w ? <span className="facts"><span><small>Rank</small><b><Rank r={w.rank} /></b></span><span><small>Tier</small><TierPill r={w.rank} /></span><span><small>LCAI, both chains</small><b title={`${amount(w.balances.lcaiNative)} on Lightchain, ${amount(w.balances.lcaiOnEth)} on Ethereum`}>{amount(w.balances.lcaiTotal)}</b></span><span><small>Value, with ETH</small><b>{usd(w.balances.usd)}</b></span></span> : null}
         <label className="sort"><span className="sr">Sort cards</span><select value={sort} onChange={(e) => setSort(e.target.value)}><option value="new">Newest first</option><option value="rare">Rarest first</option><option value="no">Card number</option></select></label>
       </div>
+      {w && !w.isContract ? <BinderRank address={address} cards={w.cards} onOpen={setOpen} /> : null}
       {error ? <p className="empty box">{error} <button className="textbtn" onClick={reload}>Try again</button></p> : null}
       {w?.warnings.map((m) => <p className="nudge" key={m}>{m}</p>)}
       {w && !me ? <p className="nudge">This wallet is not on your list. <button className="textbtn" onClick={() => { save((s) => ({ ...s, wallets: [...s.wallets, { address, name: w.label ?? short(address), group: "watching" }] })); }}>Watch it</button> or <button className="textbtn" onClick={() => openForm({ address, name: "", group: "personal" })}>add it as yours</button></p> : null}
