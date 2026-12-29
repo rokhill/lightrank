@@ -62,7 +62,6 @@ export function TradingCard({ card, total, full = false, isNew = false, onOpen }
     );
   }
   const o = OPENINGS[card.rarity];
-  const line = card.flavor ?? card.unlock;
   return (
     <Tag className={`tc r-${card.rarity} ${full ? "full" : "mini"}`} onClick={onOpen} aria-label={onOpen ? `${card.title}, ${card.rarity}` : undefined} style={{ "--rc": RARITY_COLOR[card.rarity] } as CSSProperties}>
       <span className="tc-back" />
@@ -77,14 +76,14 @@ export function TradingCard({ card, total, full = false, isNew = false, onOpen }
               <span><small>VOLUME</small><b>{card.stats ? compactUsd(card.stats.volumeUsd) + (card.stats.partial && card.stats.volumeUsd !== null ? "+" : "") : "n/a"}</b></span>
               <span><small>STREAK</small><b>{card.stats ? `${card.stats.streak}D` : "n/a"}</b></span>
             </span>
-            <span className={`tc-line ${card.flavor ? "" : "plain"}`}>{line}</span>
+            <span className="tc-line plain"><span>{POWERS[card.id]?.power}</span><span className="tc-how"><b>How to get it</b> {card.unlock}</span></span>
             <span className="tc-foot"><span><ChainIcon chain="eth" size={20} /><ChainIcon chain="lcai" size={20} /></span><b>{String(card.no).padStart(3, "0")}/{String(total).padStart(3, "0")}</b><Pips rarity={card.rarity} /></span>
           </span>
         </>
       ) : (
         <>
           <span className="tc-top" style={at(o.title)}>{isNew ? <i className="new">NEW</i> : <i className="orb">{card.no}</i>}<b>{card.rarity}</b></span>
-          <span className="tc-text" style={at(o.text)}><strong>{card.title}</strong><span className={`tc-line ${card.flavor ? "" : "plain"}`}>{line}</span><Pips rarity={card.rarity} /></span>
+          <span className="tc-text" style={at(o.text)}><strong>{card.title}</strong><span className="tc-line plain">{card.unlock}</span><Pips rarity={card.rarity} /></span>
         </>
       )}
       <span className="tc-shine" />

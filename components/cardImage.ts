@@ -1,4 +1,5 @@
 "use client";
+import { POWERS } from "@/lib/powers";
 import type { WalletCard } from "@/lib/types";
 import { OPENINGS, RARITY_COLOR } from "./TradingCard";
 import { compactUsd, short } from "./store";
@@ -29,11 +30,10 @@ export async function cardImage(card: WalletCard, total: number, address: string
     const cx = bx + (bw * (i * 2 + 1)) / 6;
     x.textAlign = "center"; x.fillStyle = "#a6aae0"; font(600, 19); x.fillText(k, cx, by + 26); x.fillStyle = "#fff"; font(800, 36); x.fillText(v, cx, by + 58);
   });
-  x.fillStyle = "#e6e7fb"; font(500, 25, card.flavor ? "italic" : "");
-  const lines: string[] = [];
-  for (const word of (card.flavor ?? card.unlock).split(" ")) { const l = lines.length ? `${lines[lines.length - 1]} ${word}` : word; if (lines.length && x.measureText(l).width <= bw - 56) lines[lines.length - 1] = l; else lines.push(word); }
-  const area = by + 84, room = by2 - 44 - area;
-  lines.slice(0, 4).forEach((l, i, a) => x.fillText(l, (bx + bx2) / 2, area + room / 2 + (i - (a.length - 1) / 2) * 31));
+  const wrap = (text: string) => { const out: string[] = []; for (const word of text.split(" ")) { const l = out.length ? `${out[out.length - 1]} ${word}` : word; if (out.length && x.measureText(l).width <= bw - 56) out[out.length - 1] = l; else out.push(word); } return out; };
+  font(600, 24); const does = wrap(POWERS[card.id]?.power ?? "").map((t) => [t, "#ffffff"]), how = wrap(`How to get it: ${card.unlock}`).map((t) => [t, color]);
+  const area = by + 80, room = by2 - 40 - area;
+  [...does, ...how].slice(0, 5).forEach(([t, tone], i, l) => { x.fillStyle = tone; x.fillText(t, (bx + bx2) / 2, area + room / 2 + (i - (l.length - 1) / 2) * Math.min(29, room / l.length)); });
   font(700, 21); x.fillStyle = color; x.fillText(`${card.rarity.toUpperCase()}   ${String(card.no).padStart(3, "0")}/${String(total).padStart(3, "0")}`, (bx + bx2) / 2, by2 - 22);
   x.fillStyle = "#a6aae0"; font(500, 22); x.fillText(`${app}   ${short(address)}`, 375, 1080);
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The image could not be made"))), "image/png"));

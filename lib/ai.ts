@@ -1,6 +1,7 @@
 import { config } from "./config";
 import { CARD_BY_ID } from "./cards";
 import { db } from "./db";
+import { POWERS } from "./powers";
 import type { AiProof } from "./types";
 
 export class AiError extends Error { constructor(message: string, public status = 502) { super(message); } }
@@ -9,7 +10,7 @@ interface Completion { choices?: { message?: { content?: string } }[]; lightchai
 interface LcJob { job_id: string | number; session_id?: string | number; tx_hash?: string; worker?: string }
 
 const headers = () => ({ "content-type": "application/json", authorization: `Bearer ${config.ai.key}` });
-const g = globalThis as unknown as { __lrmodel?: { id: string; at: number }; __lrq?: { items: { address: string; card: string }[]; active: number } };
+const g = globalThis as unknown as { __lrmodel?: { id: string; at: number }; __lrq?: { items: string[]; active: number } };
 
 export async function pickModel(): Promise<string> {
   if (config.ai.model) return config.ai.model;
@@ -51,12 +52,14 @@ export async function runJob(kind: "card" | "brief" | "ask" | "supply" | "explai
   return { text, proof: { model, jobId: String(job.job_id), txHash: job.tx_hash ?? null, worker: job.worker ?? null, at: Date.now() } };
 }
 
-export const clean = (s: string) => s.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").replace(/[*_`#]+/g, "").replace(/\r/g, "").trim();
+export const clean = (s: string) => s.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").replace(/[*_`#]+/g, "").replace(/\r/g, "").replace(/\blcai\b/gi, "LCAI").trim();
 
+/** Words that would drag a card line out of its own world. */
+const OFF_WORLD = /\b(wallets?|crypto\w*|tokens?|coins?|block ?chains?|lcai|ethereum|lightchain|transactions?|holders?|traders?|trading|defi|nfts?|decks?|players?)\b/i;
 /** Card lines may not contain figures: every number on a card is printed from chain data. */
 export function cardLine(raw: string): string | null {
   const t = clean(raw).replace(/\s+/g, " ").replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
-  if (t.length < 12 || t.length > 130 || /\d|https?:|0x/i.test(t)) return null;
+  if (t.length < 12 || t.length > 130 || /\d|https?:|0x/i.test(t) || OFF_WORLD.test(t)) return null;
   return t;
 }
 
@@ -67,46 +70,44 @@ export function strayNumbers(text: string, source: string): string[] {
   return [...new Set((text.match(/\d[\d,]*(\.\d+)?/g) ?? []).map((s) => s.replace(/,$/, "")))].filter((s) => !known.has(norm(s)));
 }
 
-async function writeCard(address: string, cardId: string) {
-  const def = CARD_BY_ID.get(cardId);
-  const w = db().prepare("SELECT facts FROM wallets WHERE address=?").get(address) as { facts: string | null } | undefined;
-  if (!def || !w?.facts) return;
-  const now = Date.now();
+/** Most cards are serious. One in six is dry and funny. The first entry is the mood, the rest show how it sounds. */
+const MOODS = [
+  ["grim and heavy", "The mountain does not hate you. It simply will not move.", "What it buries stays buried."],
+  ["quiet and eerie", "Its lantern is always lit. No one has seen who lights it.", "The birds stopped singing an hour ago."],
+  ["grand, like a legend told by a fire", "Kings were crowned in its shadow, and it outlived them all.", "Before the first wall was raised, it was already standing guard."],
+  ["dry and a little funny", "It has never lost an argument. It has also never spoken.", "The ferryman accepts payment, apologies and snacks."],
+  ["fierce and proud", "It was offered peace once. It kept the messenger's boots.", "Wounds are only maps of where it refused to fall."],
+  ["calm and wise", "The river never pushes. It only waits for the stone to tire.", "Plant the seed. Let the storm wonder what you are smiling about."],
+];
+const TIRED = /\b(hear ye|behold|unleash\w*|surge\w*|foes?|champions?|bestow\w*|triumphant|whispers? of|legends? say|might\b)|!/i;
+
+/** Writes the line for one card. It is about the card itself, so every wallet that owns the card shares it and it is paid for once. */
+async function writeCard(cardId: string) {
+  const def = CARD_BY_ID.get(cardId), power = POWERS[cardId];
+  if (!def || !power) return;
+  const now = Date.now(), d = db();
+  d.prepare("INSERT OR IGNORE INTO card_text(card) VALUES (?)").run(cardId);
   // Claim it, so two visitors opening the same card pay for one job. A claim older than 12 minutes is treated as dead.
-  const claimed = db().prepare("UPDATE cards SET status='writing', status_at=? WHERE address=? AND card=? AND flavor IS NULL AND (status<>'writing' OR status_at<?)")
-    .run(now, address, cardId, now - 720_000).changes;
-  if (!claimed) return;
-  const system = `You write the flavor line on a collectible trading card about a crypto wallet. Voice: ${def.voice}. ` +
-    "Write exactly one sentence, 8 to 18 words, about this wallet. Do not use digits, amounts, links, hashtags, emoji or quotation marks. " +
-    "Do not give financial advice or predict prices. Do not guess who owns the wallet. Reply with the sentence only.";
-  const user = `Card: ${def.title} (${def.rarity}). Earned for: ${def.unlock}.\nWhat this wallet is like: ${describe(JSON.parse(w.facts))}`;
+  if (!d.prepare("UPDATE card_text SET status='writing', status_at=? WHERE card=? AND line IS NULL AND (status<>'writing' OR status_at<?)").run(now, cardId, now - 720_000).changes) return;
+  const mood = MOODS[def.no % MOODS.length];
+  const system = "You write the italic flavor line at the bottom of a fantasy trading card. Good flavor text is short, concrete and quotable. " +
+    "It shows one image or one truth about the character, creature or place on the card, in a way that fits its power. It does not describe the power.\n" +
+    `Mood for this card: ${mood[0]}. Lines from other cards in this mood, for tone only, never copy them:\n${mood.slice(1).map((l) => `- ${l}`).join("\n")}\n` +
+    "Rules: one or two short sentences, 5 to 16 words in total. Plain, strong words. No old-timey speech, no exclamation marks, no lists. " +
+    "Stay inside the fantasy world: never mention wallets, crypto, tokens, coins, blockchains, trading, transactions, holders, players, cards, decks or the game. " +
+    "No digits, links, hashtags, emoji or quotation marks. Reply with the line only.";
+  const user = `Card: ${def.title}\nGroup it belongs to: ${def.family}\nRarity: ${def.rarity}\nIts power in battle: ${power.power}`;
   try {
-    for (let i = 0; i < 2; i++) {
-      const r = await runJob("card", address, system, user);
-      const line = cardLine(r.text);
-      if (line) {
-        db().prepare("UPDATE cards SET flavor=?, proof=?, status='done', status_at=? WHERE address=? AND card=?").run(line, JSON.stringify(r.proof), Date.now(), address, cardId);
-        return;
-      }
+    for (let i = 0; i < 3; i++) {
+      const r = await runJob("card", "", system, user), line = cardLine(r.text);
+      // A tired phrase gets another try, but a tired line beats no line.
+      if (line && (i === 2 || !TIRED.test(line))) { d.prepare("UPDATE card_text SET line=?, proof=?, status='done', status_at=? WHERE card=?").run(line, JSON.stringify(r.proof), Date.now(), cardId); return; }
     }
     throw new AiError("The model kept breaking the card rules");
   } catch (e) {
-    db().prepare("UPDATE cards SET status='failed', status_at=? WHERE address=? AND card=?").run(Date.now(), address, cardId);
-    console.warn(`[cards] ${cardId} for ${address}: ${e instanceof Error ? e.message : e}`);
+    d.prepare("UPDATE card_text SET status='failed', status_at=? WHERE card=?").run(Date.now(), cardId);
+    console.warn(`[cards] ${cardId}: ${e instanceof Error ? e.message : e}`);
   }
-}
-
-/** Facts in words, so the model has something real to riff on without any figures to misquote. */
-function describe(f: PublicFacts): string {
-  const much = (x: number) => (x === 0 ? "never" : x < 5 ? "a few times" : x < 50 ? "often" : "constantly");
-  const c = f.counts;
-  return [
-    `it is ${f.ageDays < 60 ? "new" : f.ageDays < 365 ? "months old" : "more than a year old"}`,
-    `it is active on ${f.activeOn}`, `it swaps ${much(c.swaps)}`, `it bridges ${much(c.bridges)}`,
-    `it uses launchpads ${much(c.launchpad)}`, `it runs AI jobs ${much(c.aiJobs)}`, `it provides liquidity ${much(c.liquidity)}`,
-    f.tier ? `it is in the ${f.tier} tier of LCAI holders` : "it is not ranked among LCAI holders",
-    f.nightShare > 0.3 ? "it is mostly awake at night" : "", f.quietDays > 30 ? "it has gone quiet lately" : "it was active recently",
-  ].filter(Boolean).join("; ") + ".";
 }
 
 export interface PublicFacts {
@@ -116,15 +117,16 @@ export interface PublicFacts {
 
 const q = (g.__lrq ??= { items: [], active: 0 });
 /** Two at a time: the API refuses a fifth call in flight, and visitors asking questions need room too. */
-export function queueCard(address: string, card: string) {
-  if (!config.ai.key || q.items.some((i) => i.address === address && i.card === card)) return;
-  q.items.push({ address, card });
+export function queueCard(card: string) {
+  if (!config.ai.key || q.items.includes(card)) return;
+  if ((db().prepare("SELECT line FROM card_text WHERE card=?").get(card) as { line: string | null } | undefined)?.line) return;
+  q.items.push(card);
   drain();
 }
 function drain() {
   while (q.active < 2 && q.items.length) {
-    const i = q.items.shift()!;
+    const card = q.items.shift()!;
     q.active++;
-    writeCard(i.address, i.card).finally(() => { q.active--; drain(); });
+    writeCard(card).finally(() => { q.active--; drain(); });
   }
 }

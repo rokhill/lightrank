@@ -35,7 +35,7 @@ Paste any address. There is nothing to connect and nothing to sign. LightRank ad
 
 An open model on the Lightchain network reviews any wallet on request, explains a transaction in plain words, calls matchups, writes each card's line and recaps the week. It runs through the Lightchain Developer API, and every answer keeps its job ID.
 
-It never supplies a figure. Code works out every number, rank and unlock from chain data. Card lines containing digits are refused, and any number in an answer that is not in the wallet's data is flagged to the reader.
+It never supplies a figure. Code works out every number, rank and unlock from chain data. Card lore is written once for each card, about the card and its power, and lines with digits or crypto talk are refused, and any number in an answer that is not in the wallet's data is flagged to the reader.
 
 ## Run it
 

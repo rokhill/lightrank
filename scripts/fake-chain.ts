@@ -127,7 +127,7 @@ export function startFakeChain(port: number, opts: { aiDelay?: number; failAi?: 
     if (u.pathname === "/v1/chat/completions") {
       await new Promise((r) => setTimeout(r, opts.aiDelay ?? 400));
       if (opts.failAi) return send({ error: { message: "No worker took the job", code: "no_worker_available" } }, 503);
-      const text = JSON.parse(raw).messages.at(-1).content as string, id = ++jobs, data = text.match(/"transactions_sent":(\d+)/);
+      const text = JSON.parse(raw).messages.at(-1).content as string, id = ++jobs, data = text.match(/has signed ([\d,]+) transaction/);
       const content = data ? `This is demo text. The wallet has sent ${data[1]} transactions so far, and it was active this week.` : LINES[id % LINES.length];
       return send({ choices: [{ message: { role: "assistant", content } }], lightchain: { job_id: `demo-${id}`, session_id: "1", tx_hash: hx(rng(id), 64), worker: hx(rng(id + 1), 40) } });
     }

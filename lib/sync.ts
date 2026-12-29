@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { isAddress } from "viem";
 import { SETS } from "../sets";
 import { config } from "./config";
-import { aiUsedToday, queueCard, runJob, strayNumbers, type PublicFacts } from "./ai";
+import { AiError, aiUsedToday, queueCard, runJob, strayNumbers, type PublicFacts } from "./ai";
+import { misused, tell, type Told } from "./words";
 import { CARDS, type CardInput } from "./cards";
 import { getPrice, readList, readLive, type Live } from "./chain";
 import { LCAI_TOKEN, PROJECT_WALLETS, labelFor } from "./contracts";
@@ -23,7 +24,7 @@ const LIVE_MS = 60_000, HISTORY_MS = 5 * 60_000;
 interface Row { address: string; live: string | null; live_at: number; facts: string | null; history_at: number; warnings: string; brief: string | null }
 interface CardRow {
   card: string; unlocked_at: number; seen_at: number; observed: number; evidence_chain: Chain | null; evidence_hash: string | null;
-  rank: number | null; stats: string; status: string; status_at: number; flavor: string | null; proof: string | null;
+  rank: number | null; stats: string;
 }
 type StoredFacts = PublicFacts & { stats: CardStats; lastTs: number | null; forge?: Record<string, number>; dapps?: Record<string, unknown>; progress: Record<string, { have: number; need: number }> };
 
@@ -120,7 +121,7 @@ async function syncHistory(address: string, live: Live) {
     }
   })();
   // A wallet's first sync can unlock dozens at once. Write the newest now and the rest when someone opens them.
-  fresh.sort((a, b) => b.at - a.at || b.tie - a.tie).slice(0, config.ai.cardsPerSync).forEach((c) => queueCard(address, c.id));
+  fresh.sort((a, b) => b.at - a.at || b.tie - a.tie).slice(0, config.ai.cardsPerSync).forEach((c) => queueCard(c.id));
 }
 
 function publicFacts(f: Facts, tier: string | null, now: number): PublicFacts {
@@ -142,15 +143,16 @@ async function toBalances(l: Live): Promise<Balances> {
 
 function buildCards(address: string, stored: StoredFacts | null): WalletCard[] {
   const rows = new Map((db().prepare("SELECT * FROM cards WHERE address=?").all(address) as CardRow[]).map((r) => [r.card, r]));
+  const texts = new Map((db().prepare("SELECT * FROM card_text").all() as { card: string; line: string | null; proof: string | null; status: WalletCard["writing"] }[]).map((t) => [t.card, t]));
   return CARDS.map((c) => {
-    const r = rows.get(c.id);
+    const r = rows.get(c.id), t = texts.get(c.id);
     return {
       id: c.id, no: c.no, title: c.title, family: c.family, set: c.set, rarity: c.rarity, art: ownArt.get(c.id) ?? `/art/${c.scene}.webp`, ownArt: ownArt.has(c.id), unlock: c.unlock,
       unlocked: !!r, unlockedAt: r?.unlocked_at ?? null, observed: !!r?.observed,
       evidence: r?.evidence_hash && r.evidence_chain ? { chain: r.evidence_chain, hash: r.evidence_hash } : null,
       progress: r ? null : stored?.progress[c.id] ?? null, rank: r?.rank ?? null,
-      stats: r ? (JSON.parse(r.stats) as CardStats) : null, flavor: r?.flavor ?? null,
-      writing: (r?.status ?? "idle") as WalletCard["writing"], proof: r?.proof ? (JSON.parse(r.proof) as AiProof) : null,
+      stats: r ? (JSON.parse(r.stats) as CardStats) : null, flavor: t?.line ?? null,
+      writing: t?.status ?? "idle", proof: t?.proof ? (JSON.parse(t.proof) as AiProof) : null,
     };
   });
 }
@@ -171,7 +173,7 @@ export async function getDetail(address: string): Promise<WalletDetail> {
     rank: rankOf(address, balances.lcaiTotal, live.isContract), lastActivity: stored?.lastTs ?? null,
     unlocked: open.length, totalCards: CARDS.length, newest: open[0] ?? null, warnings: JSON.parse(row.warnings),
     cards, stats: stored?.stats ?? { txns: live.nonceEth + live.nonceLcai, volumeUsd: null, streak: 0, partial: true },
-    brief: row.brief ? JSON.parse(row.brief) : null,
+    brief: row.brief && JSON.parse(row.brief).v === BRIEF ? JSON.parse(row.brief) : null,
   };
 }
 
@@ -187,46 +189,39 @@ export function getFeed(addresses: string[], limit = 200): FeedItem[] {
     .map((r) => ({ address: r.address, ...(JSON.parse(r.body) as WalletEvent) }));
 }
 
-/** Everything the model may see for a brief or a question. It is also the list its numbers are checked against. */
-async function dossier(address: string): Promise<string> {
-  const w = await getDetail(address);
-  const f = JSON.parse(getRow(address)!.facts ?? "null") as StoredFacts | null;
-  const now = Date.now() / 1000;
-  const r = (v: number) => (v >= 100 ? Math.round(v) : Number(v.toPrecision(4)));
-  const week = getFeed([address], 500).filter((e) => now - e.ts < 7 * 86400 && !e.failed);
-  const sum = (kind: string, dir?: string) => { const m = week.filter((e) => e.kind === kind && (!dir || e.dir === dir)); return { times: m.length, lcai: r(m.reduce((s, e) => s + e.lcai, 0)) }; };
-  return JSON.stringify({
-    today_utc: new Date().toISOString().slice(0, 10),
-    balances: { lcai_on_lightchain: r(w.balances.lcaiNative), lcai_on_ethereum: r(w.balances.lcaiOnEth), lcai_total: r(w.balances.lcaiTotal), eth: r(w.balances.ethNative), usd_value: w.balances.usd === null ? "unknown" : r(w.balances.usd) },
-    rank_among_lcai_holders: w.rank.rank ?? "unranked", wallets_ranked: w.rank.of, tier: w.rank.tier ?? "none",
-    transactions_sent: w.stats.txns, longest_daily_streak: w.stats.streak, history_is_complete: !w.stats.partial,
-    all_time_counts: f?.counts, launchpad: f?.forge, dapps_used: f?.dapps, first_active_days_ago: f?.ageDays, last_active_days_ago: f?.quietDays,
-    last_7_days: { events: week.length, sent: sum("send"), received: sum("receive"), swaps_buying_lcai: sum("swap", "in"), swaps_selling_lcai: sum("swap", "out"), bridged: sum("bridge"), ai_jobs: week.filter((e) => e.kind === "ai_job").length, launchpad_uses: week.filter((e) => e.kind === "launchpad").length },
-    recent_events: week.slice(0, 25).map((e) => ({ date: new Date(e.ts * 1000).toISOString().slice(0, 10), chain: e.chain === "eth" ? "Ethereum" : "Lightchain", did: e.kind, direction: e.dir, ...(e.coin ? { coin: `${e.coin.did} ${e.coin.symbol}` } : {}), lcai: r(e.lcai), eth: r(e.eth), with: e.peerLabel ?? "unlabelled address" })),
-    cards_unlocked: w.unlocked, cards_total: w.totalCards, newest_cards: w.cards.filter((c) => c.unlocked).sort((a, b) => b.unlockedAt! - a.unlockedAt!).slice(0, 5).map((c) => c.title),
-  });
+const stored = (address: string) => JSON.parse(getRow(address)!.facts ?? "null") as StoredFacts | null;
+/** Everything the model may see for a brief or a question. Its figures are checked against the same text. */
+async function dossier(address: string): Promise<Told> {
+  const w = await getDetail(address), since = Date.now() / 1000 - 7 * 86400;
+  return tell(w, stored(address), getFeed([address], 500).filter((e) => e.ts > since));
 }
 
-const RULES = "You explain crypto wallet activity in plain English. Use only the JSON data provided. Never state a number that is not in the data, and do not add numbers together. " +
-  "If the data cannot answer, say so. Do not guess who owns the wallet. No financial advice or price predictions. Plain text only, no lists or markdown.";
+const RULES = "You explain crypto wallet activity in plain English to someone who is not technical. Use only the facts provided, and say them the way they are meant. Never state a number that is not in the facts, never change what a number stands for, and do not add numbers together. " +
+  "If the facts cannot answer, say so. Do not call a wallet active, steady or consistent unless the facts show it. Do not guess who owns the wallet or why it did something. No financial advice or price predictions. Plain text only, no lists or markdown.";
 
-async function checked(kind: "brief" | "ask" | "explain" | "versus", address: string, data: string, user: string, extra = "") {
+async function checked(kind: "brief" | "ask" | "explain" | "versus", address: string, data: string, user: string, extra = "", told?: Told[]) {
   for (let i = 0; ; i++) {
     const r = await runJob(kind, address, RULES, user);
-    const stray = strayNumbers(r.text, data + extra);
-    if (!stray.length || i === 1) return { text: r.text.slice(0, 1200), proof: r.proof, stray };
+    const stray = strayNumbers(r.text, data + extra), wrong = told ? misused(r.text, told) : [];
+    if (!stray.length && !wrong.length) return { text: r.text.slice(0, 1200), proof: r.proof, stray };
+    if (i < 2) continue;
+    // A wrong fact is worse than no answer, so it is never shown.
+    if (wrong.length) throw new AiError("The model kept getting a fact wrong, so its answer was thrown out. Try again in a minute.");
+    return { text: r.text.slice(0, 1200), proof: r.proof, stray };
   }
 }
 
+/** Raised whenever the way reviews are written changes, so old ones are not shown again. */
+const BRIEF = 2;
 export async function writeBrief(address: string) {
-  const data = await dossier(address);
-  const r = await checked("brief", address, data, `Data: ${data}\n\nReview this wallet in 3 to 5 sentences: how it ranks and what it holds, how it uses the two chains over its whole history, what it did in the last 7 days, and what makes it stand out.`);
-  if (!r.stray.length) db().prepare("UPDATE wallets SET brief=? WHERE address=?").run(JSON.stringify({ text: r.text, proof: r.proof }), address);
+  const t = await dossier(address);
+  const r = await checked("brief", address, t.text, `Facts:\n${t.text}\n\nReview this wallet in 3 or 4 short sentences. Start with what makes it interesting, then where it ranks and what it holds, then what it has done over its life, and end with the last 7 days. Leave out anything it has never done unless that is what makes it interesting.`, "", [t]);
+  if (!r.stray.length) db().prepare("UPDATE wallets SET brief=? WHERE address=?").run(JSON.stringify({ text: r.text, proof: r.proof, v: BRIEF }), address);
   return r;
 }
 export async function ask(address: string, question: string) {
-  const data = await dossier(address);
-  return checked("ask", address, data, `Data: ${data}\n\nQuestion from a visitor, to be answered from the data in 1 to 3 sentences: ${JSON.stringify(question)}`, question);
+  const t = await dossier(address);
+  return checked("ask", address, t.text, `Facts:\n${t.text}\n\nQuestion from a visitor, to be answered from the facts in 1 to 3 sentences: ${JSON.stringify(question)}`, question, [t]);
 }
 
 export async function getStatus(): Promise<AppStatus> {
@@ -281,16 +276,13 @@ export async function versus(a: string, b: string, make: boolean): Promise<AiNot
   if (!make) return null;
   return once(k, async () => {
     const [x, y] = await Promise.all([getDetail(a), getDetail(b)]);
-    const n = (v: number) => (v >= 100 ? Math.round(v) : Number(v.toPrecision(4)));
-    const side = (w: WalletDetail, other: WalletDetail) => {
-      const theirs = new Set(other.cards.filter((c) => c.unlocked).map((c) => c.id)), f = JSON.parse(getRow(w.address)!.facts ?? "null") as StoredFacts | null;
-      return {
-        rank: w.rank.rank ?? "unranked", tier: w.rank.tier ?? "none", lcai_total: n(w.balances.lcaiTotal), lcai_on_lightchain: n(w.balances.lcaiNative), lcai_on_ethereum: n(w.balances.lcaiOnEth),
-        transactions_sent: w.stats.txns, longest_daily_streak: w.stats.streak, cards_unlocked: w.unlocked, days_since_first_activity: f?.ageDays ?? "unknown", counts: f?.counts,
-        cards_only_this_wallet_has: w.cards.filter((c) => c.unlocked && !theirs.has(c.id)).sort((p, q) => RARITY[q.rarity] - RARITY[p.rarity]).slice(0, 6).map((c) => `${c.title} (${c.unlock})`),
-      };
+    const since = Date.now() / 1000 - 7 * 86400;
+    const side = (w: WalletDetail, other: WalletDetail, name: string) => {
+      const theirs = new Set(other.cards.filter((c) => c.unlocked).map((c) => c.id)), t = tell(w, stored(w.address), getFeed([w.address], 500).filter((e) => e.ts > since), name);
+      const only = w.cards.filter((c) => c.unlocked && !theirs.has(c.id)).sort((p, q) => RARITY[q.rarity] - RARITY[p.rarity]).slice(0, 5).map((c) => c.title);
+      return { ...t, text: `${name}\n${t.text}${only.length ? `\nCards only ${name} has: ${only.join(", ")}.` : ""}` };
     };
-    const data = JSON.stringify({ "Wallet A": side(x, y), "Wallet B": side(y, x) });
-    return checked("versus", a, data, `Data: ${data}\n\nWrite a playful but fair matchup in 3 to 5 sentences: where each wallet is stronger and what sets them apart. Call them exactly "Wallet A" and "Wallet B". A smaller rank number is better. Do not insult anyone.`);
+    const told = [side(x, y, "Wallet A"), side(y, x, "Wallet B")], data = told.map((t) => t.text).join("\n\n");
+    return checked("versus", a, data, `Facts:\n${data}\n\nWrite a playful but fair matchup in 3 to 5 sentences: where each wallet is stronger and what sets them apart. Call them exactly "Wallet A" and "Wallet B". A smaller rank number is better. Do not insult anyone.`, "", told);
   });
 }

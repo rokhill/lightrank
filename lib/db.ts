@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS cards (
   status TEXT DEFAULT 'idle', status_at INTEGER DEFAULT 0, flavor TEXT, proof TEXT,
   PRIMARY KEY (address, card)
 );
+CREATE TABLE IF NOT EXISTS card_text (
+  card TEXT PRIMARY KEY, line TEXT, proof TEXT, status TEXT DEFAULT 'idle', status_at INTEGER DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS snapshots (
   id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, done INTEGER DEFAULT 0,
   holders INTEGER DEFAULT 0, floor REAL DEFAULT 0

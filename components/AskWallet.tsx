@@ -31,7 +31,7 @@ export function AskWallet({ address, brief }: { address: string; brief: Answer |
       {busy ? <p className="ans wait" role="status">A Lightchain model is working on it. This can take a minute or two.</p>
         : a ? <div className="ans">{a.asked ? <small>{a.asked}</small> : null}<p>{a.text}</p>
           {a.stray?.length ? <p className="err">Check these figures yourself. They are not in the wallet's data: {a.stray.join(", ")}</p> : null}
-          <small>Written by {a.proof.model}. Job {a.proof.jobId}{a.proof.txHash ? <>, <a href={txUrl("lcai", a.proof.txHash)} target="_blank" rel="noreferrer">see it on chain</a></> : null}</small></div>
+          <small>Written by {a.proof.model} on {new Date(a.proof.at).toLocaleDateString("en-US", { month: "long", day: "numeric" })}. Job {a.proof.jobId}{a.proof.txHash ? <>, <a href={txUrl("lcai", a.proof.txHash)} target="_blank" rel="noreferrer">see it on chain</a></> : null}</small></div>
           : <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => { setQ(i); run(i); }}>{i}</button>)}</div>}
       {error ? <p className="err" role="alert">{error}</p> : null}
     </section>

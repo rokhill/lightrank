@@ -41,6 +41,7 @@ export function CardModal({ card, total, address, onClose, onChange }: { card: W
       <div className="cm-info">
         <p className={`rar r-${card.rarity}`}>{card.rarity} · {card.family}</p>
         <h2>{card.title}</h2>
+        {card.flavor ? <p className="lore">{card.flavor}</p> : null}
         {!card.unlocked ? <p className="stilllocked"><Icon name="lock" size={15} /> Still locked</p> : null}
         {POWERS[card.id] ? <div className="does"><h3>What it does</h3><p>{POWERS[card.id].power}</p><BattleStats id={card.id} /></div> : null}
         <h3 className="howto">How to get it</h3>
@@ -52,11 +53,11 @@ export function CardModal({ card, total, address, onClose, onChange }: { card: W
         </dl>
         {card.unlocked ? (
           <div className="proofbox">
-            <h3><Icon name="spark" size={15} /> Card text</h3>
+            <h3><Icon name="spark" size={15} /> Card lore</h3>
             {card.proof ? <dl>
               <dt>Written by</dt><dd>{card.proof.model}, on Lightchain</dd><dt>Job</dt><dd>{card.proof.jobId}</dd>
               {card.proof.txHash ? <><dt>Job record</dt><dd><a href={txUrl("lcai", card.proof.txHash)} target="_blank" rel="noreferrer">Open on Lightscan <Icon name="link" size={14} /></a></dd></> : null}
-            </dl> : <p>{!status ? "" : !status.aiReady ? "This server has no Lightchain API key yet, so the card shows its unlock rule." : card.writing === "failed" ? "The last try did not work. Reopen this card in a minute to try again." : "A Lightchain model is writing this card's line. It can take a minute or two."}</p>}
+            </dl> : <p>{!status ? "" : !status.aiReady ? "This server has no Lightchain API key yet, so this card has no lore line." : card.writing === "failed" ? "The last try did not work. Reopen this card in a minute to try again." : "A Lightchain model is writing this card's lore. It can take a minute or two."}</p>}
           </div>
         ) : null}
         {card.unlocked ? <div className="btns"><button className="btn" onClick={() => image(true)}>Share card</button><button className="btn ghost" onClick={() => image(false)}>Save image</button></div> : null}

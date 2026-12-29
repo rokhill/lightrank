@@ -83,6 +83,7 @@ test("card lines with figures or links are refused", () => {
   assert.equal(cardLine("<think>hmm 42</think>\"A quiet climber who never looks down.\""), "A quiet climber who never looks down.");
   assert.equal(cardLine("It made 42 trades before lunch today."), null);
   assert.equal(cardLine("Visit https://scam.example for prizes now."), null);
+  assert.equal(cardLine("Behold the LCAI wallet, ever active upon the chain."), null); assert.ok(cardLine("The sea keeps its secrets. It keeps your ships, too."));
   assert.equal(clean("<think>never closed"), "");
 });
 test("numbers the model made up are caught", () => {

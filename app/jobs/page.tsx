@@ -16,7 +16,7 @@ export default function Jobs() {
       {data && !data.jobs.length ? <p className="empty box">{status?.aiReady ? "No jobs yet. Open an unlocked card and one will start." : "Set LIGHTCHAIN_API_KEY on the server to start running jobs."}</p> : null}
       {data?.jobs.length ? <div className="table jobs" role="table" aria-label="AI jobs">
         <div className="tr th" role="row"><span>Job</span><span>What it did</span><span>Wallet</span><span>Model</span><span>When</span></div>
-        {data.jobs.map((j) => <div className="tr" role="row" key={j.id}><span>{j.jobId && j.txHash ? <a href={txUrl("lcai", j.txHash)} target="_blank" rel="noreferrer">{j.jobId}</a> : j.jobId ?? <span className="muted">none</span>}</span><span>{j.ok ? WHAT[j.kind] : <span className="muted">{j.note === "running" ? "Running" : j.note}</span>}</span><span>{j.address ? <Link href={`/binder/${j.address}`}>{short(j.address)}</Link> : <Link href={j.kind === "week" ? "/week" : "/supply"}>{j.kind === "week" ? "This week" : "Supply"}</Link>}</span><span>{j.model}</span><span>{ago(j.at / 1000)}</span></div>)}
+        {data.jobs.map((j) => <div className="tr" role="row" key={j.id}><span>{j.jobId && j.txHash ? <a href={txUrl("lcai", j.txHash)} target="_blank" rel="noreferrer">{j.jobId}</a> : j.jobId ?? <span className="muted">none</span>}</span><span>{j.ok ? WHAT[j.kind] : <span className="muted">{j.note === "running" ? "Running" : j.note}</span>}</span><span>{j.address ? <Link href={`/binder/${j.address}`}>{short(j.address)}</Link> : <Link href={j.kind === "week" ? "/week" : "/supply"}>{j.kind === "week" ? "This week" : (j.kind === "card" ? "Shared card" : "Supply")}</Link>}</span><span>{j.model}</span><span>{ago(j.at / 1000)}</span></div>)}
       </div> : null}
     </div>
   );
