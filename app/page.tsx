@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CardModal } from "@/components/CardModal";
+import { ConnectWallet } from "@/components/ConnectWallet";
 import { Chains, Icon } from "@/components/icons";
 import { useApp } from "@/components/Shell";
 import { ago, amount, save, short, usd, useApi, useSaved, useSummaries, type Tracked } from "@/components/store";
@@ -41,8 +42,9 @@ function Hero() {
       ) : (
         <div className="h-me">
           <h1>See what any LCAI wallet has done</h1>
-          <p className="lede">One rank across Ethereum and Lightchain, and a binder of cards earned on chain. No sign-up and nothing to connect.</p>
-          <form className="h-find" onSubmit={look}><input value={paste} onChange={(e) => { setPaste(e.target.value); setMsg(""); }} placeholder="Paste a wallet address, 0x..." aria-label="Wallet address" spellCheck={false} autoComplete="off" /><button className="btn">Show cards</button></form>
+          <p className="lede">One rank across Ethereum and Lightchain, and a binder of cards earned on chain. No sign-up. Connecting only reads your address, so there's nothing to sign.</p>
+          <ConnectWallet />
+          <form className="h-find" onSubmit={look}><input value={paste} onChange={(e) => { setPaste(e.target.value); setMsg(""); }} placeholder="Or paste any address, 0x..." aria-label="Wallet address" spellCheck={false} autoComplete="off" /><button className="btn ghost">Look it up</button></form>
           {msg ? <p className="err" role="alert">{msg}</p> : null}
           <p className="nudge"><button className="textbtn" onClick={() => openForm()}>Add your wallet</button> to keep your rank here, or <Link className="textbtn" href="/ranks">browse the ranks</Link>.</p>
         </div>

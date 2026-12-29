@@ -179,3 +179,14 @@ test("every card has a battle power, and no power is left over", () => {
   assert.deepEqual(Object.keys(POWERS).sort(), CARDS.map((c) => c.id).sort());
   for (const p of Object.values(POWERS)) assert.ok(p.power.length > 10 && p.attack >= 0 && p.health > 0);
 });
+
+test("visitors are told apart only by the front door, and made-up headers are ignored", async () => {
+  const { visitor, isLocal } = await import("../lib/http"), ask = (h: Record<string, string>) => visitor(new Request("http://x/", { headers: h }));
+  process.env.FRONT_KEY = "secret";
+  try {
+    assert.equal(ask({ "x-visitor": "1.1.1.1", "x-visitor-key": "secret", "x-forwarded-for": "9.9.9.9" }), "1.1.1.1");
+    assert.equal(ask({ "x-visitor": "1.1.1.1", "x-visitor-key": "guess", "cf-connecting-ip": "2.2.2.2", "x-forwarded-for": "3.3.3.3, 9.9.9.9" }), "9.9.9.9");
+    assert.equal(isLocal(new Request("http://x/")), true);
+    assert.equal(isLocal(new Request("http://x/", { headers: { "x-forwarded-for": "9.9.9.9" } })), false);
+  } finally { delete process.env.FRONT_KEY; }
+});

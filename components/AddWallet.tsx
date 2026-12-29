@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { save, short, type Group, type Tracked } from "./store";
+import { eth, pickAccount } from "./wallet";
 
 const GROUPS: [Group, string][] = [["personal", "Personal"], ["project", "Project"], ["watching", "Watching"]];
-type Eth = { request: (a: { method: string }) => Promise<string[]> };
 
 export function WalletForm({ edit, onClose }: { edit?: Tracked; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -13,10 +13,10 @@ export function WalletForm({ edit, onClose }: { edit?: Tracked; onClose: () => v
   const [group, setGroup] = useState<Group>(edit?.group ?? "personal");
   const [error, setError] = useState("");
   const [hasEth, setHasEth] = useState(false);
-  useEffect(() => { ref.current?.showModal(); setHasEth(!!(window as unknown as { ethereum?: Eth }).ethereum); }, []);
+  useEffect(() => { ref.current?.showModal(); setHasEth(!!eth()); }, []);
   const connect = async () => {
     try {
-      const [a] = await (window as unknown as { ethereum: Eth }).ethereum.request({ method: "eth_requestAccounts" });
+      const a = await pickAccount();
       if (a) { setAddress(a); setGroup("personal"); setName((n) => n || "My wallet"); }
     } catch { setError("The wallet did not share an address"); }
   };

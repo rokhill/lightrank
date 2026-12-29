@@ -14,6 +14,8 @@ import { Rank, TierPill } from "@/components/rank";
 import type { FeedItem, Rarity, WalletDetail } from "@/lib/types";
 
 const RARITIES: Rarity[] = ["common", "rare", "epic", "legendary"];
+/** The card battle game that plays with these cards. */
+const GAME = process.env.NEXT_PUBLIC_GAME_URL || "https://lightbrawl.llihkorproduction.workers.dev";
 const ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
 export default function BinderPage() {
@@ -56,6 +58,7 @@ export default function BinderPage() {
       {w ? <AskWallet key={address} address={address} brief={w.brief} /> : null}
       {w && feed?.events.length ? <details className="recent"><summary>Recent activity<small>Ask what happened in any transaction</small></summary><Feed rows={feed.events.slice(0, 15)} /></details> : null}
       {w ? <p className="nudge"><Link className="textbtn" href={mine && mine.address !== address ? `/versus?a=${mine.address}&b=${address}` : `/versus?a=${address}`}>Compare with {mine && mine.address !== address ? "your wallet" : "another wallet"}</Link></p> : null}
+      {w && !w.isContract ? <a className="fightlink" href={GAME}><span><b>Fight with these cards</b><small>Pick five, choose the order, and send them at another wallet in LightBrawl</small></span><i aria-hidden="true">Play</i></a> : null}
       <div className="chips">
         <button className={`chip all ${rarity === "all" ? "on" : ""}`} onClick={() => setRarity("all")}>All</button>
         {RARITIES.map((r) => { const l = w?.cards.filter((c) => c.rarity === r && (set === "all" || c.set === set)); return <button key={r} className={`chip r-${r} ${rarity === r ? "on" : ""}`} onClick={() => setRarity(r)}>{r}{l ? <small>{l.filter((c) => c.unlocked).length}/{l.length}</small> : null}</button>; })}
